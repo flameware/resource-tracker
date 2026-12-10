@@ -54,7 +54,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 3, revised: 0, held: 0 })
+    expect(result).toMatchObject({ inserted: 3, revised: 0, held: 0 })
     expect(await stored(copper)).toEqual([
       {
         month: "2026-10-01",
@@ -80,7 +80,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 1, revised: 0, held: 1 })
+    expect(result).toMatchObject({ inserted: 1, revised: 0, held: 1 })
     expect(await stored(copper)).toMatchObject([
       { month: "2026-11-01", value: null, status: "held" },
     ])
@@ -103,7 +103,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 3, revised: 0, held: 2 })
+    expect(result).toMatchObject({ inserted: 3, revised: 0, held: 2 })
     expect(
       (await stored(copper)).map((p) => [p.month, p.value, p.status])
     ).toEqual([
@@ -143,7 +143,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 2, revised: 0, held: 0 })
+    expect(result).toMatchObject({ inserted: 2, revised: 0, held: 0 })
   })
 
   it("이미 있는 자동 값이 바뀌면 덮어쓰고, 같으면 그대로 둔다", async () => {
@@ -165,7 +165,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 0, revised: 1, held: 0 })
+    expect(result).toMatchObject({ inserted: 0, revised: 1, held: 0 })
     expect((await stored(copper)).map((p) => [p.value, p.status])).toEqual([
       [14508, "confirmed"],
       [13200.5, "confirmed"],
@@ -188,7 +188,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 0, revised: 1, held: 0 })
+    expect(result).toMatchObject({ inserted: 0, revised: 1, held: 0 })
     expect((await stored(copper))[1]).toMatchObject({
       value: 105,
       status: "confirmed",
@@ -211,7 +211,7 @@ describe("applyPrices", () => {
       db
     )
 
-    expect(result).toEqual({ inserted: 0, revised: 0, held: 0 })
+    expect(result).toMatchObject({ inserted: 0, revised: 0, held: 0 })
     expect(await stored(copper)).toEqual([
       {
         month: "2026-11-01",
@@ -223,6 +223,31 @@ describe("applyPrices", () => {
     ])
   })
 
+  it("값을 넣거나 고친 자원만 바뀐 자원으로 알린다", async () => {
+    await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 14508 },
+        { resourceId: gold, month: "2026-10-01", value: 4105 },
+      ],
+      BACKFILL,
+      db
+    )
+    const silver = await resourceId("Ag")
+
+    const result = await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 14508 },
+        { resourceId: copper, month: "2026-11-01", value: 13109 },
+        { resourceId: gold, month: "2026-10-01", value: 4105 },
+        { resourceId: silver, month: "2026-10-01", value: 57 },
+      ],
+      DAILY,
+      db
+    )
+
+    expect(result.changedResourceIds.sort()).toEqual([copper, silver].sort())
+  })
+
   it("같은 입력을 두 번 적용하면 두 번째는 아무것도 바꾸지 않는다", async () => {
     const batch = [
       { resourceId: copper, month: "2026-10-01", value: 14508 },
@@ -231,7 +256,7 @@ describe("applyPrices", () => {
     ]
     await applyPrices(batch, BACKFILL, db)
 
-    expect(await applyPrices(batch, BACKFILL, db)).toEqual({
+    expect(await applyPrices(batch, BACKFILL, db)).toMatchObject({
       inserted: 0,
       revised: 0,
       held: 0,

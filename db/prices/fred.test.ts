@@ -56,7 +56,7 @@ describe("importFred", () => {
       db
     )
 
-    expect(run).toEqual({
+    expect(run).toMatchObject({
       sourceUpdatedOn: "2026-12-01",
       result: { inserted: 6, revised: 0, held: 1 },
     })
@@ -97,7 +97,7 @@ describe("importFred", () => {
       db
     )
 
-    expect(again.result).toEqual({ inserted: 0, revised: 0, held: 0 })
+    expect(again.result).toMatchObject({ inserted: 0, revised: 0, held: 0 })
   })
 
   it("키가 없으면 FRED를 부르지 않고 이유를 수집 로그에 남긴다", async () => {

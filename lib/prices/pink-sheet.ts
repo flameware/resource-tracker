@@ -46,8 +46,13 @@ export type PinkSheetFile = {
   data: Uint8Array
 }
 
-async function get(fetchImpl: typeof fetch, url: string): Promise<Response> {
-  const response = await fetchImpl(url, { redirect: "follow" })
+async function get(
+  fetchImpl: typeof fetch,
+  url: string,
+  headers?: HeadersInit
+): Promise<Response> {
+  const response = await fetchImpl(url, { redirect: "follow", headers })
+  if (response.status === 304) return response
   if (!response.ok) {
     throw new PinkSheetError(`GET ${url} returned ${response.status}`)
   }
@@ -57,9 +62,32 @@ async function get(fetchImpl: typeof fetch, url: string): Promise<Response> {
 export async function downloadPinkSheet(
   fetchImpl: typeof fetch = fetch
 ): Promise<PinkSheetFile> {
+  return (await download(fetchImpl))!
+}
+
+/**
+ * 파일이 `since` 뒤로 바뀌지 않았으면(조건부 GET → 304) 내려받지 않고 null이다.
+ * 주소는 해마다 바뀌므로 페이지는 매번 읽는다. 주소가 바뀐 새 파일은 Last-Modified도 새로우므로 200이다.
+ */
+export async function downloadPinkSheetIfModified(
+  since: Date,
+  fetchImpl: typeof fetch = fetch
+): Promise<PinkSheetFile | null> {
+  return download(fetchImpl, since)
+}
+
+async function download(
+  fetchImpl: typeof fetch,
+  since?: Date
+): Promise<PinkSheetFile | null> {
   const page = await get(fetchImpl, PINK_SHEET_PAGE_URL)
   const url = findMonthlyFileUrl(await page.text())
-  const file = await get(fetchImpl, url)
+  const file = await get(
+    fetchImpl,
+    url,
+    since ? { "if-modified-since": since.toUTCString() } : undefined
+  )
+  if (file.status === 304) return null
   const header = file.headers.get("last-modified")
   const lastModified = header ? new Date(header) : null
   return {

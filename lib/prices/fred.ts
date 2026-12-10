@@ -72,15 +72,24 @@ function parseObservations(raw: unknown): MonthlyValue[] {
   return values
 }
 
+/** 시리즈의 마지막 갱신일만 읽는다. 수집기는 이 값이 그대로면 관측값을 받지 않는다. */
+export async function fetchFredUpdatedOn(
+  seriesId: string,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<string> {
+  const meta = (await get(fetchImpl, "series", seriesId, apiKey)) as {
+    seriess?: { last_updated?: unknown }[]
+  }
+  return parseLastUpdated(meta.seriess?.[0]?.last_updated)
+}
+
 export async function downloadFredSeries(
   seriesId: string,
   apiKey: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<FredSeries> {
-  const meta = (await get(fetchImpl, "series", seriesId, apiKey)) as {
-    seriess?: { last_updated?: unknown }[]
-  }
-  const updatedOn = parseLastUpdated(meta.seriess?.[0]?.last_updated)
+  const updatedOn = await fetchFredUpdatedOn(seriesId, apiKey, fetchImpl)
   const data = (await get(
     fetchImpl,
     "series/observations",

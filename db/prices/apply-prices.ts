@@ -21,11 +21,16 @@ export type ApplyOptions = {
   holdLargeMoves: boolean
 }
 
-export type ApplyResult = {
+export type PriceCounts = {
   inserted: number
   revised: number
   /** 이번 실행에서 보류로 저장한 건수(새 값과 수정 값 모두). */
   held: number
+}
+
+export type ApplyResult = PriceCounts & {
+  /** 값을 넣거나 고친 자원. 수집기는 이 자원의 상세 페이지만 다시 생성한다. */
+  changedResourceIds: number[]
 }
 
 const LARGE_MOVE = 0.5
@@ -46,7 +51,12 @@ export async function applyPrices(
   options: ApplyOptions,
   db: Db = getDb()
 ): Promise<ApplyResult> {
-  const result: ApplyResult = { inserted: 0, revised: 0, held: 0 }
+  const result: ApplyResult = {
+    inserted: 0,
+    revised: 0,
+    held: 0,
+    changedResourceIds: [],
+  }
   if (observations.length === 0) return result
 
   const incoming = new Map<number, Map<string, number | null>>()
@@ -136,6 +146,9 @@ export async function applyPrices(
       }
     }
 
+    result.changedResourceIds = [
+      ...new Set([...inserts, ...revisions].map((r) => r.resourceId)),
+    ]
     for (let i = 0; i < inserts.length; i += INSERT_CHUNK) {
       await tx.insert(schema.prices).values(inserts.slice(i, i + INSERT_CHUNK))
     }

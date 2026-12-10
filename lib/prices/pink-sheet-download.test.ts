@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   downloadPinkSheet,
+  downloadPinkSheetIfModified,
   findMonthlyFileUrl,
   PINK_SHEET_PAGE_URL,
   PinkSheetError,
@@ -78,5 +79,49 @@ describe("downloadPinkSheet", () => {
     })
 
     await expect(downloadPinkSheet(fetch)).rejects.toThrow(/404/)
+  })
+})
+
+describe("downloadPinkSheetIfModified", () => {
+  function conditionalFetch(lastModified: string) {
+    const sent: (string | null)[] = []
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url === PINK_SHEET_PAGE_URL) return new Response(page(MONTHLY))
+      if (url !== MONTHLY) throw new Error(`unexpected ${url}`)
+      const since = new Headers(init?.headers).get("if-modified-since")
+      sent.push(since)
+      if (since && new Date(since) >= new Date(lastModified)) {
+        return new Response(null, { status: 304 })
+      }
+      return new Response(new Uint8Array([7]), {
+        headers: { "last-modified": lastModified },
+      })
+    }
+    return { fetch: fetch as typeof globalThis.fetch, sent }
+  }
+
+  it("파일이 그 뒤로 바뀌지 않았으면(304) 내려받지 않고 null이다", async () => {
+    const { fetch, sent } = conditionalFetch("Wed, 02 Dec 2026 20:08:47 GMT")
+
+    const file = await downloadPinkSheetIfModified(
+      new Date("2026-12-02T23:59:59Z"),
+      fetch
+    )
+
+    expect(file).toBeNull()
+    expect(sent).toEqual(["Wed, 02 Dec 2026 23:59:59 GMT"])
+  })
+
+  it("바뀌었으면 파일을 내려받는다", async () => {
+    const { fetch } = conditionalFetch("Mon, 04 Jan 2027 20:00:00 GMT")
+
+    const file = await downloadPinkSheetIfModified(
+      new Date("2026-12-02T23:59:59Z"),
+      fetch
+    )
+
+    expect(file?.url).toBe(MONTHLY)
+    expect([...file!.data]).toEqual([7])
   })
 })

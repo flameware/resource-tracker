@@ -61,7 +61,7 @@ describe("importPinkSheet", () => {
 
     const run = await importPinkSheet(file, { holdLargeMoves: false }, db)
 
-    expect(run).toEqual({
+    expect(run).toMatchObject({
       sourceUpdatedOn: "2026-12-02",
       result: { inserted: 24, revised: 0, held: 0 },
     })
@@ -89,7 +89,7 @@ describe("importPinkSheet", () => {
 
     const run = await importPinkSheet(file, { holdLargeMoves: true }, db)
 
-    expect(run.result).toEqual({ inserted: 24, revised: 0, held: 12 })
+    expect(run.result).toMatchObject({ inserted: 24, revised: 0, held: 12 })
   })
 
   it("자원에 연결된 열이 시트에 없으면 실패한다", async () => {
