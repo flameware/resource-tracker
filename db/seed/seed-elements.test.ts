@@ -125,6 +125,21 @@ describe("seedElements", () => {
     )
   })
 
+  it("우라늄은 FRED PURANUSDM에 연결되고 파운드 단위 대리 가격이다", async () => {
+    await seedElements(db)
+    const [uranium] = await db
+      .select()
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "U"))
+    expect(uranium).toMatchObject({
+      priceSource: "fred",
+      priceSeries: "PURANUSDM",
+      tradeUnit: "lb",
+      proxyLabel: "우라늄 정광(U3O8)",
+      kgPerUnit: null,
+    })
+  })
+
   it("다시 돌려도 관리자가 쓴 공부 콘텐츠는 지우지 않는다", async () => {
     await seedElements(db)
     await db

@@ -1,5 +1,6 @@
 /**
- * Pink Sheet 월별 과거 데이터 전체(1960년~)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
+ * Pink Sheet 월별 과거 데이터 전체(1960년~)와 FRED 시리즈 전체(우라늄 1992년~)를 `DATABASE_URL`에
+ * 적재한다. 여러 번 돌려도 결과가 같다. `FRED_API_KEY`가 없으면 FRED만 건너뛰고 로그에 이유를 남긴다.
  *
  *   npm run prices:backfill
  *
@@ -13,7 +14,9 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { Pool } from "pg"
 
 import { pgConnection } from "../db/connection"
-import { withFetchLog } from "../db/prices/fetch-log"
+import type { Db } from "../db/index"
+import { withFetchLog, type FetchRun } from "../db/prices/fetch-log"
+import { FredKeyMissingError, importFred } from "../db/prices/fred"
 import { importPinkSheet } from "../db/prices/pink-sheet"
 import * as schema from "../db/schema"
 import { downloadPinkSheet } from "../lib/prices/pink-sheet"
@@ -26,9 +29,9 @@ async function main() {
   const pool = new Pool(pgConnection(url, process.env.DATABASE_SSL_CA))
   const db = drizzle(pool, { schema })
   try {
-    const log = await withFetchLog(
-      "pink_sheet",
-      async () => {
+    // 출처마다 따로 돈다 — 한 출처가 실패해도 다른 출처는 적재한다.
+    const outcomes = [
+      await backfill("Pink Sheet", "pink_sheet", db, async () => {
         const file = await downloadPinkSheet()
         const run = await importPinkSheet(
           file.data,
@@ -40,23 +43,26 @@ async function main() {
           ...run,
           message: `backfill ${file.url} (Last-Modified ${modified})`,
         }
-      },
-      db
-    )
-    const { inserted, revised, held } = log.result
-    process.stdout.write(
-      `Pink Sheet(${log.sourceUpdatedOn} 갱신): ${log.outcome}, 추가 ${inserted}건, 수정 ${revised}건, 보류 ${held}건\n`
-    )
+      }),
+      await backfill("FRED", "fred", db, async () => ({
+        ...(await importFred(
+          { apiKey: process.env.FRED_API_KEY, holdLargeMoves: false },
+          db
+        )),
+        message: "backfill FRED series/observations",
+      })),
+    ]
 
     const summary = await db.execute<{
       symbol: string
+      source: string
       rows: number
       held: number
       first: string
       last: string
       recent_confirmed: number
     }>(sql`
-      select r.symbol, count(*)::int as rows,
+      select r.symbol, r.price_source as source, count(*)::int as rows,
              count(*) filter (where p.status = 'held')::int as held,
              min(p.month)::text as first, max(p.month)::text as last,
              count(*) filter (
@@ -64,27 +70,53 @@ async function main() {
                  and p.month > (select max(month) from prices q where q.resource_id = r.id) - interval '60 months'
              )::int as recent_confirmed
       from resources r join prices p on p.resource_id = r.id
-      where r.price_source = 'pink_sheet'
+      where r.price_source is not null
       group by r.id, r.symbol order by r.atomic_number
     `)
     for (const r of summary.rows) {
       process.stdout.write(
-        `  ${r.symbol.padEnd(2)} ${r.first}–${r.last} ${r.rows}개월, 보류 ${r.held}, 최근 60개월 중 확정 ${r.recent_confirmed}\n`
+        `  ${r.symbol.padEnd(2)} [${r.source}] ${r.first}–${r.last} ${r.rows}개월, 보류 ${r.held}, 최근 60개월 중 확정 ${r.recent_confirmed}\n`
       )
     }
+    if (outcomes.includes("failed")) process.exitCode = 1
   } finally {
     await pool.end()
   }
 }
 
+/** 한 출처를 적재하고 결과를 출력한다. 키가 없어 건너뛴 FRED는 실패로 치지 않는다. */
+async function backfill(
+  label: string,
+  source: schema.PriceSource,
+  db: Db,
+  run: () => Promise<FetchRun>
+): Promise<"ok" | "skipped" | "failed"> {
+  try {
+    const log = await withFetchLog(source, run, db)
+    const { inserted, revised, held } = log.result
+    process.stdout.write(
+      `${label}(${log.sourceUpdatedOn} 갱신): ${log.outcome}, 추가 ${inserted}건, 수정 ${revised}건, 보류 ${held}건\n`
+    )
+    return "ok"
+  } catch (error) {
+    if (error instanceof FredKeyMissingError) {
+      process.stdout.write(`${label}: 건너뜀 — ${error.message}\n`)
+      return "skipped"
+    }
+    console.error(`[prices-backfill] ${label} failed:`, messageOf(error))
+    return "failed"
+  }
+}
+
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error)
+  const inner: unknown = (error as { cause?: unknown }).cause
+  return inner instanceof Error
+    ? `${error.message} — ${inner.message}`
+    : error.message
+}
+
 main().catch((error: unknown) => {
-  const inner: unknown =
-    error instanceof Error ? (error as { cause?: unknown }).cause : undefined
-  const cause = inner instanceof Error ? ` — ${inner.message}` : ""
-  console.error(
-    "[prices-backfill]",
-    error instanceof Error ? error.message : error,
-    cause
-  )
+  console.error("[prices-backfill]", messageOf(error))
   process.exit(1)
 })
