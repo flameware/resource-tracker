@@ -1,0 +1,123 @@
+import Link from "next/link"
+import { cn } from "cn"
+
+import {
+  elementLabel,
+  resourceHref,
+  type CategoryGroup,
+  type ElementCard,
+} from "@/lib/elements"
+import { GRID_COLS } from "@/lib/periodic-table"
+
+export function PeriodicTable({
+  elements,
+}: {
+  elements: readonly ElementCard[]
+}) {
+  return (
+    <div className="overflow-x-auto pb-2">
+      <ol
+        aria-label="주기율표"
+        className="grid min-w-[60rem] gap-1"
+        style={{
+          gridTemplateColumns: `repeat(${GRID_COLS}, minmax(3.25rem, 1fr))`,
+          // 8행은 본표와 란타넘족·악티늄족 줄 사이의 빈 띠다.
+          gridTemplateRows: "repeat(7, auto) 0.75rem repeat(2, auto)",
+        }}
+      >
+        {elements.map((element) => (
+          <li
+            key={element.slug}
+            style={{ gridRow: element.gridRow, gridColumn: element.gridCol }}
+          >
+            <ElementCell element={element} />
+          </li>
+        ))}
+        <FBlockMarker row={6} label="57–71" />
+        <FBlockMarker row={7} label="89–103" />
+      </ol>
+    </div>
+  )
+}
+
+function ElementCell({ element }: { element: ElementCard }) {
+  const dimmed = element.grade === "C"
+  return (
+    <Link
+      href={resourceHref(element.slug)}
+      aria-label={elementLabel(element)}
+      data-grade={element.grade}
+      className={cn(
+        "flex aspect-square flex-col justify-between rounded-md border bg-card p-1 text-card-foreground transition-colors outline-none hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+        dimmed && "border-dashed bg-transparent text-muted-foreground"
+      )}
+    >
+      <span className="text-[0.625rem] leading-none text-muted-foreground tabular-nums">
+        {element.atomicNumber}
+      </span>
+      <span className="text-center text-base leading-none font-semibold">
+        {element.symbol}
+      </span>
+      <span className="truncate text-center text-[0.625rem] leading-tight">
+        {element.nameKo}
+      </span>
+      <span aria-hidden className="h-2.5" data-slot="change-rate" />
+    </Link>
+  )
+}
+
+function FBlockMarker({ row, label }: { row: number; label: string }) {
+  return (
+    <li
+      aria-hidden
+      style={{ gridRow: row, gridColumn: 3 }}
+      className="flex aspect-square items-center justify-center text-[0.625rem] text-muted-foreground"
+    >
+      {label}
+    </li>
+  )
+}
+
+export function CategoryList({ groups }: { groups: readonly CategoryGroup[] }) {
+  return (
+    <div className="flex flex-col gap-6">
+      {groups.map(({ category, elements }) => (
+        <section key={category.slug} aria-labelledby={`cat-${category.slug}`}>
+          <h2
+            id={`cat-${category.slug}`}
+            className="mb-2 text-sm font-semibold"
+          >
+            {category.nameKo}{" "}
+            <span className="font-normal text-muted-foreground">
+              {elements.length}
+            </span>
+          </h2>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-1">
+            {elements.map((element) => (
+              <li key={element.slug}>
+                <Link
+                  href={resourceHref(element.slug)}
+                  aria-label={elementLabel(element)}
+                  data-grade={element.grade}
+                  className={cn(
+                    "flex items-center gap-2 rounded-md border bg-card px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                    element.grade === "C" &&
+                      "border-dashed bg-transparent text-muted-foreground"
+                  )}
+                >
+                  <span className="w-7 text-center font-semibold">
+                    {element.symbol}
+                  </span>
+                  <span className="truncate text-sm">{element.nameKo}</span>
+                  <span className="ms-auto text-xs text-muted-foreground tabular-nums">
+                    {element.atomicNumber}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
