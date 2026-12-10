@@ -2,11 +2,6 @@
 
 import { useState } from "react"
 import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/react/segmented-control"
-import {
   CartesianGrid,
   Line,
   LineChart,
@@ -16,6 +11,10 @@ import {
   type TooltipContentProps,
 } from "recharts"
 
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control"
 import type { PricePoint } from "@/lib/prices/change-rate"
 import {
   CHART_RANGES,
@@ -58,15 +57,9 @@ export function PriceChart({
           aria-label="차트 기간"
           value={range}
           onValueChange={(next) => next && setRange(next as ChartRange)}
-          className="relative isolate inline-flex rounded-2xl bg-muted p-[3px] text-sm"
         >
-          <SegmentedControlIndicator className="absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-2xl bg-background shadow-sm transition-all duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none dark:bg-input/30" />
           {CHART_RANGES.map((r) => (
-            <SegmentedControlItem
-              key={r.key}
-              value={r.key}
-              className="rounded-2xl px-3 py-1 font-medium text-foreground/60 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-muted-foreground data-checked:text-foreground dark:data-checked:text-foreground"
-            >
+            <SegmentedControlItem key={r.key} value={r.key}>
               {r.label}
             </SegmentedControlItem>
           ))}

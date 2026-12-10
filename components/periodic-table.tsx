@@ -2,17 +2,44 @@ import Link from "next/link"
 import { cn } from "cn"
 
 import {
-  elementLabel,
+  heatLabel,
   resourceHref,
   type CategoryGroup,
-  type ElementCard,
+  type HeatElement,
 } from "@/lib/elements"
 import { GRID_COLS } from "@/lib/periodic-table"
+import type { ChangePeriod } from "@/lib/prices/change-rate"
+import { formatChange } from "@/lib/prices/format"
+import { heatStep } from "@/lib/prices/heatmap"
+
+// 칠한 칸은 hover에도 제 색을 지키고 테두리만 바뀐다.
+const HEAT_FILL: Record<string, string> = {
+  "up-1": "bg-heat-up-1 hover:bg-heat-up-1",
+  "up-2": "bg-heat-up-2 hover:bg-heat-up-2",
+  "up-3": "bg-heat-up-3 hover:bg-heat-up-3",
+  "down-1": "bg-heat-down-1 hover:bg-heat-down-1",
+  "down-2": "bg-heat-down-2 hover:bg-heat-down-2",
+  "down-3": "bg-heat-down-3 hover:bg-heat-down-3",
+}
+
+function heatCell(element: HeatElement, period: ChangePeriod) {
+  if (!element.rates) return { step: null, rate: null, fill: null }
+  const rate = element.rates[period]
+  const step = heatStep(rate, period)
+  const fill = HEAT_FILL[`${step.tone}-${step.level}`]
+  return {
+    step,
+    rate,
+    fill: fill && cn(fill, "border-transparent text-foreground"),
+  }
+}
 
 export function PeriodicTable({
   elements,
+  period,
 }: {
-  elements: readonly ElementCard[]
+  elements: readonly HeatElement[]
+  period: ChangePeriod
 }) {
   return (
     <div className="overflow-x-auto pb-2">
@@ -30,7 +57,7 @@ export function PeriodicTable({
             key={element.slug}
             style={{ gridRow: element.gridRow, gridColumn: element.gridCol }}
           >
-            <ElementCell element={element} />
+            <ElementCell element={element} period={period} />
           </li>
         ))}
         <FBlockMarker row={6} label="57–71" />
@@ -40,19 +67,34 @@ export function PeriodicTable({
   )
 }
 
-function ElementCell({ element }: { element: ElementCard }) {
+function ElementCell({
+  element,
+  period,
+}: {
+  element: HeatElement
+  period: ChangePeriod
+}) {
   const dimmed = element.grade === "C"
+  const { step, rate, fill } = heatCell(element, period)
   return (
     <Link
       href={resourceHref(element.slug)}
-      aria-label={elementLabel(element)}
+      aria-label={heatLabel(element, period)}
       data-grade={element.grade}
+      data-tone={step?.tone}
+      data-level={step?.level}
       className={cn(
         "flex aspect-square flex-col justify-between rounded-md border bg-card p-1 text-card-foreground transition-colors outline-none hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-        dimmed && "border-dashed bg-transparent text-muted-foreground"
+        dimmed && "border-dashed bg-transparent text-muted-foreground",
+        fill
       )}
     >
-      <span className="text-[0.625rem] leading-none text-muted-foreground tabular-nums">
+      <span
+        className={cn(
+          "text-[0.625rem] leading-none tabular-nums",
+          !fill && "text-muted-foreground"
+        )}
+      >
         {element.atomicNumber}
       </span>
       <span className="text-center text-base leading-none font-semibold">
@@ -61,8 +103,29 @@ function ElementCell({ element }: { element: ElementCard }) {
       <span className="truncate text-center text-[0.625rem] leading-tight">
         {element.nameKo}
       </span>
-      <span aria-hidden className="h-2.5" data-slot="change-rate" />
+      <RateText
+        rate={rate}
+        className="h-2.5 text-center text-[0.625rem] leading-none font-medium"
+      />
     </Link>
+  )
+}
+
+function RateText({
+  rate,
+  className,
+}: {
+  rate: number | null
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn("tabular-nums", className)}
+      data-slot="change-rate"
+    >
+      {rate === null ? null : formatChange(rate)}
+    </span>
   )
 }
 
@@ -78,7 +141,13 @@ function FBlockMarker({ row, label }: { row: number; label: string }) {
   )
 }
 
-export function CategoryList({ groups }: { groups: readonly CategoryGroup[] }) {
+export function CategoryList({
+  groups,
+  period,
+}: {
+  groups: readonly CategoryGroup<HeatElement>[]
+  period: ChangePeriod
+}) {
   return (
     <div className="flex flex-col gap-6">
       {groups.map(({ category, elements }) => (
@@ -93,28 +162,35 @@ export function CategoryList({ groups }: { groups: readonly CategoryGroup[] }) {
             </span>
           </h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-1">
-            {elements.map((element) => (
-              <li key={element.slug}>
-                <Link
-                  href={resourceHref(element.slug)}
-                  aria-label={elementLabel(element)}
-                  data-grade={element.grade}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md border bg-card px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-                    element.grade === "C" &&
-                      "border-dashed bg-transparent text-muted-foreground"
-                  )}
-                >
-                  <span className="w-7 text-center font-semibold">
-                    {element.symbol}
-                  </span>
-                  <span className="truncate text-sm">{element.nameKo}</span>
-                  <span className="ms-auto text-xs text-muted-foreground tabular-nums">
-                    {element.atomicNumber}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {elements.map((element) => {
+              const { step, rate, fill } = heatCell(element, period)
+              return (
+                <li key={element.slug}>
+                  <Link
+                    href={resourceHref(element.slug)}
+                    aria-label={heatLabel(element, period)}
+                    data-grade={element.grade}
+                    data-tone={step?.tone}
+                    data-level={step?.level}
+                    className={cn(
+                      "flex items-center gap-2 rounded-md border bg-card px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                      element.grade === "C" &&
+                        "border-dashed bg-transparent text-muted-foreground",
+                      fill
+                    )}
+                  >
+                    <span className="w-7 text-center font-semibold">
+                      {element.symbol}
+                    </span>
+                    <span className="truncate text-sm">{element.nameKo}</span>
+                    <RateText
+                      rate={rate}
+                      className="ms-auto text-xs font-medium"
+                    />
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}
