@@ -98,6 +98,48 @@ describe("seedElements", () => {
     expect(iron?.gridCol).toBe(8)
   })
 
+  it("우라늄을 뺀 A등급 원소 12개는 Pink Sheet 열에 연결된다", async () => {
+    await seedElements(db)
+    const linked = await db
+      .select({
+        symbol: schema.resources.symbol,
+        series: schema.resources.priceSeries,
+      })
+      .from(schema.resources)
+      .where(eq(schema.resources.priceSource, "pink_sheet"))
+    expect(Object.fromEntries(linked.map((r) => [r.symbol, r.series]))).toEqual(
+      {
+        Al: "Aluminum",
+        Cu: "Copper",
+        Pb: "Lead",
+        Sn: "Tin",
+        Ni: "Nickel",
+        Zn: "Zinc",
+        Au: "Gold",
+        Ag: "Silver",
+        Pt: "Platinum",
+        Fe: "Iron ore, cfr spot",
+        K: "Potassium chloride **",
+        P: "Phosphate rock",
+      }
+    )
+  })
+
+  it("우라늄은 FRED PURANUSDM에 연결되고 파운드 단위 대리 가격이다", async () => {
+    await seedElements(db)
+    const [uranium] = await db
+      .select()
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "U"))
+    expect(uranium).toMatchObject({
+      priceSource: "fred",
+      priceSeries: "PURANUSDM",
+      tradeUnit: "lb",
+      proxyLabel: "우라늄 정광(U3O8)",
+      kgPerUnit: null,
+    })
+  })
+
   it("다시 돌려도 관리자가 쓴 공부 콘텐츠는 지우지 않는다", async () => {
     await seedElements(db)
     await db

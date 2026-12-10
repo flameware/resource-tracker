@@ -1,0 +1,321 @@
+import { asc, eq } from "drizzle-orm"
+import { beforeEach, describe, expect, it } from "vitest"
+
+import {
+  API_KEY,
+  observationsResponse,
+  seriesResponse,
+  URANIUM_OBSERVATIONS,
+} from "@/lib/prices/fred.fixture"
+import { PINK_SHEET_PAGE_URL } from "@/lib/prices/pink-sheet"
+import {
+  monthlyPrices,
+  pinkSheetWorkbook,
+} from "@/lib/prices/pink-sheet.fixture"
+
+import * as schema from "../schema"
+import { ELEMENT_PRICING } from "../seed/catalog"
+import { seedElements } from "../seed/seed-elements"
+import { createTestDb, type TestDb } from "../test-db"
+import { collectPrices } from "./collect"
+
+const MONTHLY_URL =
+  "https://thedocs.worldbank.org/en/doc/abc-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+const FRED_API = "https://api.stlouisfed.org/fred/"
+
+const SERIES = Object.values(ELEMENT_PRICING)
+  .filter((p) => p.priceSource === "pink_sheet")
+  .map((p) => p.priceSeries!)
+
+/** 모든 Pink Sheet 열에 같은 값을 넣되, 구리 열만 `copper`로 바꿀 수 있다. */
+function sheet(
+  updated: string,
+  rows: { month: string; base: number; copper?: number }[]
+) {
+  return pinkSheetWorkbook(
+    monthlyPrices({
+      updated: `Updated on ${updated}`,
+      headers: SERIES,
+      rows: rows.map(({ month, base, copper }) => [
+        month,
+        ...SERIES.map((name) =>
+          name === "Copper" && copper !== undefined ? copper : base
+        ),
+      ]),
+    })
+  )
+}
+
+type Source = {
+  pinkSheet?: { file: Buffer; lastModified: string } | "down"
+  fred?: { lastUpdated: string; observations: typeof URANIUM_OBSERVATIONS }
+}
+
+/** Pink Sheet 페이지·파일(조건부 GET 포함)과 FRED API를 흉내 낸다. 부른 주소를 남긴다. */
+function fakeSources(source: Source) {
+  const calls: string[] = []
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    calls.push(url.split("?")[0]!)
+    const { pinkSheet, fred } = source
+    if (url === PINK_SHEET_PAGE_URL) {
+      if (pinkSheet === "down" || !pinkSheet) {
+        return new Response("unavailable", { status: 503 })
+      }
+      return new Response(`<a href="${MONTHLY_URL}">Monthly prices</a>`)
+    }
+    if (url === MONTHLY_URL && pinkSheet && pinkSheet !== "down") {
+      const since = new Headers(init?.headers).get("if-modified-since")
+      if (since && new Date(since) >= new Date(pinkSheet.lastModified)) {
+        return new Response(null, { status: 304 })
+      }
+      return new Response(new Uint8Array(pinkSheet.file), {
+        headers: { "last-modified": pinkSheet.lastModified },
+      })
+    }
+    if (url.startsWith(FRED_API) && fred) {
+      const path = new URL(url).pathname.replace(/^\/fred\//, "")
+      const body =
+        path === "series"
+          ? seriesResponse(fred.lastUpdated)
+          : observationsResponse(fred.observations)
+      return Response.json(body)
+    }
+    throw new Error(`unexpected ${url}`)
+  }
+  return { fetch: fetch as typeof globalThis.fetch, calls }
+}
+
+let db: TestDb
+let revalidated: string[][]
+
+beforeEach(async () => {
+  db = await createTestDb()
+  await seedElements(db)
+  revalidated = []
+})
+
+function collect(source: Source, { apiKey = API_KEY as string | null } = {}) {
+  const fake = fakeSources(source)
+  const run = collectPrices(
+    {
+      fredApiKey: apiKey ?? undefined,
+      fetch: fake.fetch,
+      revalidate: (paths) => revalidated.push(paths),
+    },
+    db
+  )
+  return { run, calls: fake.calls }
+}
+
+async function logs() {
+  return db
+    .select({
+      source: schema.fetchLogs.source,
+      outcome: schema.fetchLogs.outcome,
+      sourceUpdatedOn: schema.fetchLogs.sourceUpdatedOn,
+      inserted: schema.fetchLogs.inserted,
+      held: schema.fetchLogs.held,
+      message: schema.fetchLogs.message,
+    })
+    .from(schema.fetchLogs)
+    .orderBy(asc(schema.fetchLogs.id))
+}
+
+async function pricesOf(symbol: string) {
+  return db
+    .select({
+      month: schema.prices.month,
+      value: schema.prices.value,
+      status: schema.prices.status,
+    })
+    .from(schema.prices)
+    .innerJoin(
+      schema.resources,
+      eq(schema.resources.id, schema.prices.resourceId)
+    )
+    .where(eq(schema.resources.symbol, symbol))
+    .orderBy(asc(schema.prices.month))
+}
+
+const DECEMBER = {
+  lastModified: "Wed, 02 Dec 2026 20:08:47 GMT",
+  rows: [
+    { month: "2026M10", base: 100 },
+    { month: "2026M11", base: 101 },
+  ],
+}
+const FRED_DECEMBER = {
+  lastUpdated: "2026-12-01 10:58:36-06",
+  observations: URANIUM_OBSERVATIONS,
+}
+
+describe("collectPrices", () => {
+  it("갱신된 출처를 반영하고 홈과 값이 바뀐 자원 상세만 다시 생성한다", async () => {
+    // 우라늄은 이미 같은 값이 다 들어 있다 — FRED는 갱신일만 새롭다.
+    await collect({ fred: FRED_DECEMBER }).run
+    revalidated = []
+    const file = await sheet("December 02, 2026", DECEMBER.rows)
+
+    const { run } = collect({
+      pinkSheet: { file, lastModified: DECEMBER.lastModified },
+      fred: { ...FRED_DECEMBER, lastUpdated: "2026-12-08 09:00:00-06" },
+    })
+    const report = await run
+
+    expect(report.sources).toMatchObject([
+      { source: "pink_sheet", outcome: "updated", inserted: 24 },
+      { source: "fred", outcome: "unchanged", sourceUpdatedOn: "2026-12-08" },
+    ])
+    expect(revalidated).toHaveLength(1)
+    expect(revalidated[0]!.sort()).toEqual(
+      [
+        "/",
+        ...[
+          "aluminium",
+          "iron",
+          "copper",
+          "lead",
+          "tin",
+          "nickel",
+          "zinc",
+          "gold",
+          "platinum",
+          "silver",
+          "potassium",
+          "phosphorus",
+        ].map((slug) => `/resources/${slug}`),
+      ].sort()
+    )
+  })
+
+  it("일일 수집은 새 달이 전월 대비 50% 넘게 움직이면 보류한다", async () => {
+    await collect({
+      pinkSheet: {
+        file: await sheet("December 02, 2026", DECEMBER.rows),
+        lastModified: DECEMBER.lastModified,
+      },
+    }).run
+
+    const { run } = collect({
+      pinkSheet: {
+        file: await sheet("January 05, 2027", [
+          ...DECEMBER.rows,
+          { month: "2026M12", base: 102, copper: 300 },
+        ]),
+        lastModified: "Tue, 05 Jan 2027 20:00:00 GMT",
+      },
+    })
+    await run
+
+    expect((await pricesOf("Cu")).at(-1)).toEqual({
+      month: "2026-12-01",
+      value: 300,
+      status: "held",
+    })
+    expect((await logs()).at(-2)).toMatchObject({
+      source: "pink_sheet",
+      outcome: "updated",
+      sourceUpdatedOn: "2027-01-05",
+      inserted: 12,
+      held: 1,
+    })
+    // 보류된 값은 화면에 보이지 않으므로 구리 상세는 다시 생성하지 않는다.
+    expect(revalidated.at(-1)).not.toContain("/resources/copper")
+  })
+
+  it("파일이 마지막 반영 뒤로 바뀌지 않았으면(304) 적용하지 않고 unchanged로 남긴다", async () => {
+    const pinkSheet = {
+      file: await sheet("December 02, 2026", DECEMBER.rows),
+      lastModified: DECEMBER.lastModified,
+    }
+    await collect({ pinkSheet, fred: FRED_DECEMBER }).run
+    revalidated = []
+
+    const { run, calls } = collect({ pinkSheet, fred: FRED_DECEMBER })
+    const report = await run
+
+    expect(report.sources).toMatchObject([
+      { source: "pink_sheet", outcome: "unchanged" },
+      { source: "fred", outcome: "unchanged" },
+    ])
+    expect((await logs()).slice(-2)).toMatchObject([
+      {
+        source: "pink_sheet",
+        outcome: "unchanged",
+        sourceUpdatedOn: "2026-12-02",
+        inserted: 0,
+      },
+      { source: "fred", outcome: "unchanged", sourceUpdatedOn: "2026-12-01" },
+    ])
+    expect(calls).not.toContain(`${FRED_API}series/observations`)
+    expect(revalidated).toEqual([])
+  })
+
+  it("파일을 받았어도 시트 갱신일이 마지막 반영과 같으면 적용하지 않는다", async () => {
+    await collect({
+      pinkSheet: {
+        file: await sheet("December 02, 2026", DECEMBER.rows),
+        lastModified: DECEMBER.lastModified,
+      },
+    }).run
+
+    // 같은 판을 늦게 다시 올렸다 — Last-Modified만 새롭다.
+    const { run } = collect({
+      pinkSheet: {
+        file: await sheet("December 02, 2026", [
+          { month: "2026M10", base: 100 },
+          { month: "2026M11", base: 101, copper: 150 },
+        ]),
+        lastModified: "Fri, 04 Dec 2026 01:00:00 GMT",
+      },
+    })
+    const report = await run
+
+    expect(report.sources[0]).toMatchObject({ outcome: "unchanged" })
+    expect((await pricesOf("Cu")).at(-1)?.value).toBe(101)
+  })
+
+  it("한 출처가 실패해도 다른 출처는 반영하고 실패 이유를 남긴다", async () => {
+    const { run, calls } = collect({ pinkSheet: "down", fred: FRED_DECEMBER })
+    const report = await run
+
+    expect(report.sources).toMatchObject([
+      { source: "pink_sheet", outcome: "failed" },
+      { source: "fred", outcome: "updated", inserted: 6 },
+    ])
+    expect(await logs()).toMatchObject([
+      {
+        source: "pink_sheet",
+        outcome: "failed",
+        message: expect.stringContaining("503"),
+      },
+      { source: "fred", outcome: "updated" },
+    ])
+    expect(revalidated).toEqual([["/", "/resources/uranium"]])
+    expect(calls.filter((url) => url === `${FRED_API}series`)).toHaveLength(1)
+  })
+
+  it("FRED 키가 없으면 FRED만 건너뛰고 이유를 남긴다", async () => {
+    const { run, calls } = collect(
+      {
+        pinkSheet: {
+          file: await sheet("December 02, 2026", DECEMBER.rows),
+          lastModified: DECEMBER.lastModified,
+        },
+      },
+      { apiKey: null }
+    )
+    const report = await run
+
+    expect(report.sources).toMatchObject([
+      { source: "pink_sheet", outcome: "updated" },
+      {
+        source: "fred",
+        outcome: "failed",
+        message: "FRED_API_KEY is not set; FRED skipped",
+      },
+    ])
+    expect(calls.some((url) => url.startsWith(FRED_API))).toBe(false)
+  })
+})

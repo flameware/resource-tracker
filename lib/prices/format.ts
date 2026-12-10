@@ -1,0 +1,60 @@
+import { shiftMonth, type PricePoint } from "./change-rate"
+
+export function formatChange(rate: number): string {
+  const percent = (rate * 100).toFixed(1)
+  if (Number(percent) === 0) return "0.0%"
+  return rate > 0 ? `+${percent}%` : `−${percent.slice(1)}%`
+}
+
+export function formatUsd(value: number): string {
+  const digits = value >= 1000 ? 0 : 2
+  return `$${value.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`
+}
+
+export function formatMonth(month: string): string {
+  return `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`
+}
+
+export const CHART_RANGES = [
+  { key: "1y", months: 12, label: "1년" },
+  { key: "5y", months: 60, label: "5년" },
+  { key: "all", months: null, label: "전체" },
+] as const
+
+export type ChartRange = (typeof CHART_RANGES)[number]["key"]
+
+export function chartRange(
+  points: readonly PricePoint[],
+  range: ChartRange
+): PricePoint[] {
+  const months = CHART_RANGES.find((r) => r.key === range)!.months
+  const last = points.at(-1)
+  if (!last || months === null) return [...points]
+  const from = shiftMonth(last.month, -months)
+  return points.filter((p) => p.month >= from)
+}
+
+type Link = { name: string; url: string }
+export type SourceCredit = { name: string; url?: string; license?: Link }
+
+const CREDITS: Record<string, SourceCredit> = {
+  pink_sheet: {
+    name: "World Bank Commodity Price Data (The Pink Sheet)",
+    url: "https://www.worldbank.org/en/research/commodity-markets",
+    license: {
+      name: "CC BY 4.0",
+      url: "https://creativecommons.org/licenses/by/4.0/",
+    },
+  },
+  fred: {
+    name: "FRED, Federal Reserve Bank of St. Louis",
+    url: "https://fred.stlouisfed.org/",
+  },
+}
+
+export function priceSourceCredit(source: string): SourceCredit {
+  return CREDITS[source] ?? { name: source }
+}

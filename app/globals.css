@@ -22,6 +22,15 @@
   --accent: oklch(0.96 0.002 17.2);
   --accent-foreground: oklch(0.214 0.009 43.1);
   --destructive: oklch(0.577 0.245 27.325);
+  --up: oklch(0.527 0.154 150.069);
+  --down: oklch(0.577 0.245 27.325);
+  /* 히트맵 칸 배경. 글자는 --foreground 그대로이므로 밝은 쪽에 둔다. */
+  --heat-up-1: oklch(0.95 0.045 150);
+  --heat-up-2: oklch(0.87 0.1 150);
+  --heat-up-3: oklch(0.77 0.15 150);
+  --heat-down-1: oklch(0.95 0.03 25);
+  --heat-down-2: oklch(0.87 0.075 25);
+  --heat-down-3: oklch(0.76 0.125 25);
   --border: oklch(0.922 0.005 34.3);
   --input: oklch(0.922 0.005 34.3);
   --ring: oklch(0.714 0.014 41.2);
@@ -57,6 +66,15 @@
   --accent: oklch(0.268 0.011 36.5);
   --accent-foreground: oklch(0.986 0.002 67.8);
   --destructive: oklch(0.704 0.191 22.216);
+  --up: oklch(0.792 0.209 151.711);
+  --down: oklch(0.704 0.191 22.216);
+  /* 히트맵 칸 배경. 글자는 밝은 --foreground이므로 어두운 쪽에 둔다. */
+  --heat-up-1: oklch(0.3 0.05 150);
+  --heat-up-2: oklch(0.38 0.09 150);
+  --heat-up-3: oklch(0.46 0.13 150);
+  --heat-down-1: oklch(0.3 0.06 25);
+  --heat-down-2: oklch(0.38 0.11 25);
+  --heat-down-3: oklch(0.46 0.16 25);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.547 0.021 43.1);
@@ -95,6 +113,14 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-heat-up-1: var(--heat-up-1);
+  --color-heat-up-2: var(--heat-up-2);
+  --color-heat-up-3: var(--heat-up-3);
+  --color-heat-down-1: var(--heat-down-1);
+  --color-heat-down-2: var(--heat-down-2);
+  --color-heat-down-3: var(--heat-down-3);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);

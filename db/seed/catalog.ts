@@ -8,7 +8,7 @@
  * 등급은 PRD '데이터 출처'의 결론을 따른다. 여기 없는 원소는 C등급이다. 자동 수집 출처와
  * 시리즈 이름(price_source, price_series)은 2단계 수집기가 출처 파일의 열 이름을 확인하면서 채운다.
  */
-import type { Grade } from "../schema"
+import type { Grade, PriceSource } from "../schema"
 
 export type CategorySeed = { slug: string; nameKo: string; sortOrder: number }
 
@@ -174,12 +174,17 @@ export const ELEMENT_CATEGORIES: Record<string, readonly CategorySlug[]> = {
 /** 등급과 가격 지표. 여기 없는 원소는 C등급이고 가격 필드를 모두 비운다. */
 export type PricingSeed = {
   grade: Grade
+  /** 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID). */
+  priceSource?: PriceSource
+  priceSeries?: string
   benchmarkLabel?: string
   proxyLabel?: string
   tradeUnit?: string
   kgPerUnit?: number
 }
 
+const pinkSheet = (priceSeries: string) =>
+  ({ priceSource: "pink_sheet", priceSeries }) as const
 const TROY_OZ_KG = 0.0311034768
 const LME = { benchmarkLabel: "LME 현물", tradeUnit: "mt", kgPerUnit: 1000 }
 const LONDON = {
@@ -190,31 +195,34 @@ const LONDON = {
 
 export const ELEMENT_PRICING: Record<string, PricingSeed> = {
   // A등급: World Bank Pink Sheet
-  Al: { grade: "A", ...LME },
-  Cu: { grade: "A", ...LME },
-  Pb: { grade: "A", ...LME },
-  Sn: { grade: "A", ...LME },
-  Ni: { grade: "A", ...LME },
-  Zn: { grade: "A", ...LME },
-  Au: { grade: "A", ...LONDON },
-  Ag: { grade: "A", ...LONDON },
-  Pt: { grade: "A", ...LONDON },
+  Al: { grade: "A", ...LME, ...pinkSheet("Aluminum") },
+  Cu: { grade: "A", ...LME, ...pinkSheet("Copper") },
+  Pb: { grade: "A", ...LME, ...pinkSheet("Lead") },
+  Sn: { grade: "A", ...LME, ...pinkSheet("Tin") },
+  Ni: { grade: "A", ...LME, ...pinkSheet("Nickel") },
+  Zn: { grade: "A", ...LME, ...pinkSheet("Zinc") },
+  Au: { grade: "A", ...LONDON, ...pinkSheet("Gold") },
+  Ag: { grade: "A", ...LONDON, ...pinkSheet("Silver") },
+  Pt: { grade: "A", ...LONDON, ...pinkSheet("Platinum") },
   // A등급, 대리 가격(kg당 가격 없음)
   Fe: {
     grade: "A",
     benchmarkLabel: "철광석 중국 도착가",
+    ...pinkSheet("Iron ore, cfr spot"),
     proxyLabel: "철광석(Fe 62%)",
     tradeUnit: "dmtu",
   },
   K: {
     grade: "A",
     benchmarkLabel: "염화칼륨 현물",
+    ...pinkSheet("Potassium chloride **"),
     proxyLabel: "염화칼륨(비료)",
     tradeUnit: "mt",
   },
   P: {
     grade: "A",
     benchmarkLabel: "인광석 현물",
+    ...pinkSheet("Phosphate rock"),
     proxyLabel: "인광석",
     tradeUnit: "mt",
   },
@@ -223,7 +231,10 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     grade: "A",
     benchmarkLabel: "우라늄 정광 현물",
     proxyLabel: "우라늄 정광(U3O8)",
+    // FRED 단위가 U.S. Dollars per Pound다. 대리 가격이라 kg 환산 계수는 없다.
     tradeUnit: "lb",
+    priceSource: "fred",
+    priceSeries: "PURANUSDM",
   },
   // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력)
   Pd: { grade: "B", tradeUnit: "troy oz", kgPerUnit: TROY_OZ_KG },
