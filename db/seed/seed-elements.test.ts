@@ -98,6 +98,33 @@ describe("seedElements", () => {
     expect(iron?.gridCol).toBe(8)
   })
 
+  it("우라늄을 뺀 A등급 원소 12개는 Pink Sheet 열에 연결된다", async () => {
+    await seedElements(db)
+    const linked = await db
+      .select({
+        symbol: schema.resources.symbol,
+        series: schema.resources.priceSeries,
+      })
+      .from(schema.resources)
+      .where(eq(schema.resources.priceSource, "pink_sheet"))
+    expect(Object.fromEntries(linked.map((r) => [r.symbol, r.series]))).toEqual(
+      {
+        Al: "Aluminum",
+        Cu: "Copper",
+        Pb: "Lead",
+        Sn: "Tin",
+        Ni: "Nickel",
+        Zn: "Zinc",
+        Au: "Gold",
+        Ag: "Silver",
+        Pt: "Platinum",
+        Fe: "Iron ore, cfr spot",
+        K: "Potassium chloride **",
+        P: "Phosphate rock",
+      }
+    )
+  })
+
   it("다시 돌려도 관리자가 쓴 공부 콘텐츠는 지우지 않는다", async () => {
     await seedElements(db)
     await db
