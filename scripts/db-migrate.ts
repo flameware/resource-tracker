@@ -20,9 +20,15 @@ import { Pool } from 'pg'
 import { pgConnection } from '../db/connection'
 
 async function appliedCount(db: ReturnType<typeof drizzle>): Promise<number> {
-  const result = await db.execute<{ n: number }>(sql`
-    select case when to_regclass('drizzle.__drizzle_migrations') is null then 0
-                else (select count(*)::int from drizzle.__drizzle_migrations) end as n`)
+  // 존재 확인과 개수 세기를 한 쿼리에 넣으면 안 된다. Postgres는 실행 전에 구문 분석 단계에서
+  // 테이블 이름을 풀기 때문에, 기록 테이블이 없는 빈 DB에서는 `case`가 막아 줄 틈도 없이 실패한다.
+  const exists = await db.execute<{ t: string | null }>(
+    sql`select to_regclass('drizzle.__drizzle_migrations')::text as t`
+  )
+  if (!exists.rows[0]?.t) return 0
+  const result = await db.execute<{ n: number }>(
+    sql`select count(*)::int as n from drizzle.__drizzle_migrations`
+  )
   return result.rows[0]?.n ?? 0
 }
 
