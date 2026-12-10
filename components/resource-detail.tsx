@@ -1,7 +1,11 @@
 import Link from "next/link"
 
+import type { PriceHistory } from "@/db/queries/prices"
 import type { ResourceDetail } from "@/db/queries/resources"
 import { withSubjectParticle } from "@/lib/korean"
+import { formatMonth, priceSourceCredit } from "@/lib/prices/format"
+
+import { PriceSection } from "./price-section"
 
 const GRADE_NOTE = {
   A: "공개 시장 가격을 매월 자동으로 수집합니다.",
@@ -9,8 +13,15 @@ const GRADE_NOTE = {
   C: "거래 시장이 사실상 없습니다.",
 } as const
 
-export function ResourceDetailView({ resource }: { resource: ResourceDetail }) {
+export function ResourceDetailView({
+  resource,
+  prices,
+}: {
+  resource: ResourceDetail
+  prices: PriceHistory | null
+}) {
   const isElement = resource.kind === "element"
+  const latest = resource.grade !== "C" ? prices?.summary.latest : null
   return (
     <article className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
@@ -85,9 +96,14 @@ export function ResourceDetailView({ resource }: { resource: ResourceDetail }) {
         </Section>
       ) : (
         <Section title="가격">
-          <Empty>
-            월별 가격 차트와 1개월·1년·5년 변동률이 들어갈 자리입니다.
-          </Empty>
+          {prices && latest ? (
+            <PriceSection resource={resource} prices={prices} />
+          ) : (
+            <Empty>
+              가격 데이터가 아직 없습니다. 월별 가격 차트와 1개월·1년·5년
+              변동률이 이 자리에 들어갑니다.
+            </Empty>
+          )}
         </Section>
       )}
 
@@ -113,9 +129,43 @@ export function ResourceDetailView({ resource }: { resource: ResourceDetail }) {
       )}
 
       <footer className="border-t pt-4 text-xs text-muted-foreground">
-        데이터 기준일과 출처: 아직 없음
+        {prices && latest ? (
+          <SourceNote month={latest.month} source={prices.source} />
+        ) : (
+          "데이터 기준일과 출처: 아직 없음"
+        )}
       </footer>
     </article>
+  )
+}
+
+function SourceNote({ month, source }: { month: string; source: string }) {
+  const credit = priceSourceCredit(source)
+  return (
+    <p>
+      데이터 기준일: {formatMonth(month)} · 출처:{" "}
+      {credit.url ? (
+        <a
+          href={credit.url}
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          {credit.name}
+        </a>
+      ) : (
+        credit.name
+      )}
+      {credit.license && (
+        <>
+          ,{" "}
+          <a
+            href={credit.license.url}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {credit.license.name}
+          </a>
+        </>
+      )}
+    </p>
   )
 }
 
