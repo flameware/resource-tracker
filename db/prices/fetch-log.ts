@@ -4,18 +4,20 @@
  */
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
-import type { ApplyResult } from "./apply-prices"
+import type { PriceCounts } from "./apply-prices"
 
 export type FetchRun = {
   /** 출처가 밝힌 갱신일(`YYYY-MM-DD`). 모르면 null. */
   sourceUpdatedOn: string | null
-  result: ApplyResult
+  result: PriceCounts
   message?: string
 }
 
-export type FetchLogEntry = FetchRun & { outcome: schema.FetchOutcome }
+export type FetchLogEntry<R extends FetchRun = FetchRun> = R & {
+  outcome: schema.FetchOutcome
+}
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   if (!(error instanceof Error)) return String(error)
   const cause = (error as { cause?: unknown }).cause
   return cause instanceof Error
@@ -24,12 +26,12 @@ function messageOf(error: unknown): string {
 }
 
 /** `run`이 끝나면 updated/unchanged를, 던지면 failed를 남긴다. 에러는 다시 던진다. */
-export async function withFetchLog(
+export async function withFetchLog<R extends FetchRun>(
   source: schema.PriceSource,
-  run: () => Promise<FetchRun>,
+  run: () => Promise<R>,
   db: Db = getDb()
-): Promise<FetchLogEntry> {
-  let entry: FetchLogEntry
+): Promise<FetchLogEntry<R>> {
+  let entry: FetchLogEntry<R>
   try {
     const done = await run()
     const { inserted, revised } = done.result
@@ -49,7 +51,9 @@ export async function withFetchLog(
     source,
     outcome: entry.outcome,
     sourceUpdatedOn: entry.sourceUpdatedOn,
-    ...entry.result,
+    inserted: entry.result.inserted,
+    revised: entry.result.revised,
+    held: entry.result.held,
     message: entry.message ?? null,
   })
   return entry

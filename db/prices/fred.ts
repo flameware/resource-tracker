@@ -4,7 +4,11 @@ import { downloadFredSeries, FredError } from "@/lib/prices/fred"
 
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
-import { applyPrices, type PriceObservation } from "./apply-prices"
+import {
+  applyPrices,
+  type ApplyResult,
+  type PriceObservation,
+} from "./apply-prices"
 import type { FetchRun } from "./fetch-log"
 
 /** `FRED_API_KEY`가 없다. 수집기와 과거 적재는 이 에러면 FRED만 건너뛰고 다른 출처를 계속한다. */
@@ -25,7 +29,7 @@ export type FredImportOptions = {
 export async function importFred(
   options: FredImportOptions,
   db: Db = getDb()
-): Promise<FetchRun> {
+): Promise<FetchRun & { result: ApplyResult }> {
   const { apiKey } = options
   if (!apiKey) throw new FredKeyMissingError()
 
