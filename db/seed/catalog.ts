@@ -1,0 +1,243 @@
+/**
+ * 원소 자원의 카테고리와 등급·가격 지표(#4).
+ *
+ * 카테고리는 두 층이다. 투자 카테고리(귀금속, 산업금속 …)에 드는 원소는 그것이 주 카테고리이고,
+ * 들지 않는 원소는 화학 분류(비활성 기체, 할로젠 …)를 주 카테고리로 받는다. 모바일의
+ * '카테고리별 목록'이 주 카테고리를 기준으로 118개를 모두 보여줘야 하기 때문이다.
+ *
+ * 등급은 PRD '데이터 출처'의 결론을 따른다. 여기 없는 원소는 C등급이다. 자동 수집 출처와
+ * 시리즈 이름(price_source, price_series)은 2단계 수집기가 출처 파일의 열 이름을 확인하면서 채운다.
+ */
+import type { Grade } from "../schema"
+
+export type CategorySeed = { slug: string; nameKo: string; sortOrder: number }
+
+export const CATEGORIES = [
+  // 투자 카테고리
+  { slug: "precious", nameKo: "귀금속", sortOrder: 10 },
+  { slug: "industrial", nameKo: "산업금속", sortOrder: 20 },
+  { slug: "battery", nameKo: "배터리 금속", sortOrder: 30 },
+  { slug: "rare-earth", nameKo: "희토류", sortOrder: 40 },
+  { slug: "tech", nameKo: "기술 금속", sortOrder: 50 },
+  { slug: "fertilizer", nameKo: "비료 원료", sortOrder: 60 },
+  { slug: "nuclear", nameKo: "핵연료", sortOrder: 70 },
+  // 화학 분류(투자 카테고리에 들지 않는 원소의 주 카테고리)
+  { slug: "alkali", nameKo: "알칼리 금속", sortOrder: 110 },
+  { slug: "alkaline-earth", nameKo: "알칼리 토금속", sortOrder: 120 },
+  { slug: "other-metal", nameKo: "기타 금속", sortOrder: 130 },
+  { slug: "metalloid", nameKo: "준금속", sortOrder: 140 },
+  { slug: "nonmetal", nameKo: "비금속", sortOrder: 150 },
+  { slug: "halogen", nameKo: "할로젠", sortOrder: 160 },
+  { slug: "noble-gas", nameKo: "비활성 기체", sortOrder: 170 },
+  { slug: "radioactive", nameKo: "방사성·인공 원소", sortOrder: 180 },
+] as const satisfies readonly CategorySeed[]
+
+export type CategorySlug = (typeof CATEGORIES)[number]["slug"]
+
+const REE = [
+  "Sc",
+  "Y",
+  "La",
+  "Ce",
+  "Pr",
+  "Nd",
+  "Pm",
+  "Sm",
+  "Eu",
+  "Gd",
+  "Tb",
+  "Dy",
+  "Ho",
+  "Er",
+  "Tm",
+  "Yb",
+  "Lu",
+]
+const SUPERHEAVY = [
+  "Np",
+  "Pu",
+  "Am",
+  "Cm",
+  "Bk",
+  "Cf",
+  "Es",
+  "Fm",
+  "Md",
+  "No",
+  "Lr",
+  "Rf",
+  "Db",
+  "Sg",
+  "Bh",
+  "Hs",
+  "Mt",
+  "Ds",
+  "Rg",
+  "Cn",
+  "Nh",
+  "Fl",
+  "Mc",
+  "Lv",
+  "Ts",
+  "Og",
+]
+
+/** 원소 기호 → [주 카테고리, ...보조 카테고리]. 118개 원소가 모두 있어야 한다(테스트가 확인). */
+export const ELEMENT_CATEGORIES: Record<string, readonly CategorySlug[]> = {
+  // 귀금속
+  Au: ["precious"],
+  Ag: ["precious"],
+  Pt: ["precious", "industrial"],
+  Pd: ["precious", "industrial"],
+  Rh: ["precious"],
+  Ir: ["precious"],
+  Ru: ["precious"],
+  Os: ["precious"],
+  // 산업금속
+  Al: ["industrial"],
+  Cu: ["industrial"],
+  Zn: ["industrial"],
+  Pb: ["industrial"],
+  Sn: ["industrial"],
+  Ni: ["industrial", "battery"],
+  Fe: ["industrial"],
+  Mo: ["industrial"],
+  W: ["industrial"],
+  Mn: ["industrial", "battery"],
+  Cr: ["industrial"],
+  Mg: ["industrial"],
+  Ti: ["industrial"],
+  V: ["industrial"],
+  Si: ["industrial"],
+  Nb: ["industrial"],
+  // 배터리 금속
+  Li: ["battery"],
+  Co: ["battery"],
+  // 희토류
+  ...Object.fromEntries(REE.map((s) => [s, ["rare-earth"] as const])),
+  // 기술 금속
+  Ga: ["tech"],
+  Ge: ["tech"],
+  In: ["tech"],
+  Te: ["tech"],
+  Sb: ["tech"],
+  Ta: ["tech"],
+  Hf: ["tech"],
+  Re: ["tech"],
+  Be: ["tech"],
+  Zr: ["tech"],
+  Bi: ["tech"],
+  Se: ["tech"],
+  // 비료 원료
+  K: ["fertilizer"],
+  P: ["fertilizer"],
+  N: ["fertilizer"],
+  // 핵연료
+  U: ["nuclear"],
+  Th: ["nuclear"],
+  // 화학 분류
+  Na: ["alkali"],
+  Rb: ["alkali"],
+  Cs: ["alkali"],
+  Ca: ["alkaline-earth"],
+  Sr: ["alkaline-earth"],
+  Ba: ["alkaline-earth"],
+  Cd: ["other-metal"],
+  Hg: ["other-metal"],
+  Tl: ["other-metal"],
+  B: ["metalloid"],
+  As: ["metalloid"],
+  H: ["nonmetal"],
+  C: ["nonmetal"],
+  O: ["nonmetal"],
+  S: ["nonmetal"],
+  F: ["halogen"],
+  Cl: ["halogen"],
+  Br: ["halogen"],
+  I: ["halogen"],
+  He: ["noble-gas"],
+  Ne: ["noble-gas"],
+  Ar: ["noble-gas"],
+  Kr: ["noble-gas"],
+  Xe: ["noble-gas"],
+  Rn: ["noble-gas"],
+  Tc: ["radioactive"],
+  Po: ["radioactive"],
+  At: ["radioactive"],
+  Fr: ["radioactive"],
+  Ra: ["radioactive"],
+  Ac: ["radioactive"],
+  Pa: ["radioactive"],
+  ...Object.fromEntries(SUPERHEAVY.map((s) => [s, ["radioactive"] as const])),
+}
+
+/** 등급과 가격 지표. 여기 없는 원소는 C등급이고 가격 필드를 모두 비운다. */
+export type PricingSeed = {
+  grade: Grade
+  benchmarkLabel?: string
+  proxyLabel?: string
+  tradeUnit?: string
+  kgPerUnit?: number
+}
+
+const TROY_OZ_KG = 0.0311034768
+const LME = { benchmarkLabel: "LME 현물", tradeUnit: "mt", kgPerUnit: 1000 }
+const LONDON = {
+  benchmarkLabel: "런던 고시 가격",
+  tradeUnit: "troy oz",
+  kgPerUnit: TROY_OZ_KG,
+}
+
+export const ELEMENT_PRICING: Record<string, PricingSeed> = {
+  // A등급: World Bank Pink Sheet
+  Al: { grade: "A", ...LME },
+  Cu: { grade: "A", ...LME },
+  Pb: { grade: "A", ...LME },
+  Sn: { grade: "A", ...LME },
+  Ni: { grade: "A", ...LME },
+  Zn: { grade: "A", ...LME },
+  Au: { grade: "A", ...LONDON },
+  Ag: { grade: "A", ...LONDON },
+  Pt: { grade: "A", ...LONDON },
+  // A등급, 대리 가격(kg당 가격 없음)
+  Fe: {
+    grade: "A",
+    benchmarkLabel: "철광석 중국 도착가",
+    proxyLabel: "철광석(Fe 62%)",
+    tradeUnit: "dmtu",
+  },
+  K: {
+    grade: "A",
+    benchmarkLabel: "염화칼륨 현물",
+    proxyLabel: "염화칼륨(비료)",
+    tradeUnit: "mt",
+  },
+  P: {
+    grade: "A",
+    benchmarkLabel: "인광석 현물",
+    proxyLabel: "인광석",
+    tradeUnit: "mt",
+  },
+  // A등급, FRED, 대리 가격
+  U: {
+    grade: "A",
+    benchmarkLabel: "우라늄 정광 현물",
+    proxyLabel: "우라늄 정광(U3O8)",
+    tradeUnit: "lb",
+  },
+  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력)
+  Pd: { grade: "B", tradeUnit: "troy oz", kgPerUnit: TROY_OZ_KG },
+  Rh: { grade: "B", tradeUnit: "troy oz", kgPerUnit: TROY_OZ_KG },
+  Li: { grade: "B" },
+  Co: { grade: "B" },
+  Ga: { grade: "B" },
+  Mo: { grade: "B" },
+  Mn: { grade: "B" },
+  W: { grade: "B" },
+  Mg: { grade: "B" },
+  Si: { grade: "B" },
+  Pr: { grade: "B" },
+  Nd: { grade: "B" },
+  Tb: { grade: "B" },
+  Dy: { grade: "B" },
+}
