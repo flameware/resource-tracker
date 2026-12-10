@@ -174,7 +174,7 @@ export const ELEMENT_CATEGORIES: Record<string, readonly CategorySlug[]> = {
 /** 등급과 가격 지표. 여기 없는 원소는 C등급이고 가격 필드를 모두 비운다. */
 export type PricingSeed = {
   grade: Grade
-  /** 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름). */
+  /** 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID). */
   priceSource?: PriceSource
   priceSeries?: string
   benchmarkLabel?: string
@@ -231,7 +231,10 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     grade: "A",
     benchmarkLabel: "우라늄 정광 현물",
     proxyLabel: "우라늄 정광(U3O8)",
+    // FRED 단위가 U.S. Dollars per Pound다. 대리 가격이라 kg 환산 계수는 없다.
     tradeUnit: "lb",
+    priceSource: "fred",
+    priceSeries: "PURANUSDM",
   },
   // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력)
   Pd: { grade: "B", tradeUnit: "troy oz", kgPerUnit: TROY_OZ_KG },
