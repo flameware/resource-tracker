@@ -14,20 +14,32 @@
  * 실패했다(apt-finder의 Lightsail 전환, flameware/apt-finder#112). Node 24는 통과하지만 Bun 1.3.8은 호스트 검증을
  * 아예 건너뛰었다 — 런타임에 맡기면 실패하거나 조용히 약해진다. 비교 대상을 URL의 호스트로 못 박는다.
  */
-import { checkServerIdentity, type PeerCertificate } from 'node:tls'
+import { checkServerIdentity, type PeerCertificate } from "node:tls"
 
-const TLS_PARAMS = ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'ssl'] as const
+const TLS_PARAMS = [
+  "sslmode",
+  "sslrootcert",
+  "sslcert",
+  "sslkey",
+  "ssl",
+] as const
 
 export type PgConnection = {
   connectionString: string
   ssl?: {
     ca: string
     rejectUnauthorized: true
-    checkServerIdentity: (host: string, cert: PeerCertificate) => Error | undefined
+    checkServerIdentity: (
+      host: string,
+      cert: PeerCertificate
+    ) => Error | undefined
   }
 }
 
-export function pgConnection(url: string, ca: string | undefined): PgConnection {
+export function pgConnection(
+  url: string,
+  ca: string | undefined
+): PgConnection {
   if (!ca || !url) return { connectionString: url }
   const parsed = new URL(url)
   for (const name of TLS_PARAMS) parsed.searchParams.delete(name)
@@ -37,7 +49,8 @@ export function pgConnection(url: string, ca: string | undefined): PgConnection 
     ssl: {
       ca,
       rejectUnauthorized: true,
-      checkServerIdentity: (_runtimeHost, cert) => checkServerIdentity(host, cert),
+      checkServerIdentity: (_runtimeHost, cert) =>
+        checkServerIdentity(host, cert),
     },
   }
 }
