@@ -6,12 +6,12 @@ import { getDb, type Db } from "../index"
 import * as schema from "../schema"
 import {
   applyPrices,
+  noChanges,
   type ApplyResult,
   type PriceObservation,
 } from "./apply-prices"
 import type { FetchRun } from "./fetch-log"
 
-/** 내려받은 Pink Sheet xlsx를 `price_source = 'pink_sheet'`인 자원들에 적용한다. */
 export async function importPinkSheet(
   file: Buffer | ArrayBuffer | Uint8Array,
   options: {
@@ -36,7 +36,7 @@ export async function importPinkSheet(
   if (options.unlessUpdatedOn && sheet.updatedOn === options.unlessUpdatedOn) {
     return {
       sourceUpdatedOn: sheet.updatedOn,
-      result: { inserted: 0, revised: 0, held: 0, changedResourceIds: [] },
+      result: noChanges(),
       message: `sheet updated on ${sheet.updatedOn} is already applied`,
     }
   }

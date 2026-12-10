@@ -55,7 +55,6 @@ const CREDITS: Record<string, SourceCredit> = {
   },
 }
 
-/** `prices.source` 값을 화면에 쓰는 출처 표기로 바꾼다. 모르는 값은 그대로 쓴다. */
 export function priceSourceCredit(source: string): SourceCredit {
   return CREDITS[source] ?? { name: source }
 }

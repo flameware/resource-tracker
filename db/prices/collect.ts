@@ -14,36 +14,33 @@
  */
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
-import { fetchFredUpdatedOn } from "@/lib/prices/fred"
-import {
-  downloadPinkSheet,
-  downloadPinkSheetIfModified,
-} from "@/lib/prices/pink-sheet"
+import { downloadPinkSheet } from "@/lib/prices/pink-sheet"
 
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
-import type { ApplyResult } from "./apply-prices"
+import {
+  NO_COUNTS,
+  noChanges,
+  type ApplyResult,
+  type PriceCounts,
+} from "./apply-prices"
 import { messageOf, withFetchLog, type FetchRun } from "./fetch-log"
-import { FredKeyMissingError, importFred } from "./fred"
+import { importFred } from "./fred"
 import { importPinkSheet } from "./pink-sheet"
 
-/** 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 두 출처 합이 60초 안이다. */
+// 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 두 출처 합이 60초 안이다.
 const SOURCE_TIMEOUT_MS = 20_000
 
 export type CollectOptions = {
   fredApiKey: string | undefined
-  /** 다시 생성할 경로들. 라우트에서는 `revalidatePath`를 부른다. */
   revalidate: (paths: string[]) => void
   fetch?: typeof fetch
 }
 
-export type SourceReport = {
+export type SourceReport = PriceCounts & {
   source: schema.PriceSource
   outcome: schema.FetchOutcome
   sourceUpdatedOn: string | null
-  inserted: number
-  revised: number
-  held: number
   message?: string
 }
 
@@ -88,9 +85,7 @@ export async function collectPrices(
         source,
         outcome: "failed",
         sourceUpdatedOn: null,
-        inserted: 0,
-        revised: 0,
-        held: 0,
+        ...NO_COUNTS,
         message: messageOf(error),
       })
     }
@@ -108,9 +103,7 @@ async function collectPinkSheet(
   db: Db
 ): Promise<SourceRun> {
   const last = await lastAppliedOn("pink_sheet", db)
-  const file = last
-    ? await downloadPinkSheetIfModified(endOfDay(last), fetchImpl)
-    : await downloadPinkSheet(fetchImpl)
+  const file = await downloadPinkSheet(fetchImpl, last ? endOfDay(last) : null)
   if (!file) {
     return unchanged(last, `file not modified since ${last} (304)`)
   }
@@ -131,25 +124,18 @@ async function collectFred(
   apiKey: string | undefined,
   db: Db
 ): Promise<SourceRun> {
-  if (!apiKey) throw new FredKeyMissingError()
-  const linked = await db
-    .select({ series: schema.resources.priceSeries })
-    .from(schema.resources)
-    .where(eq(schema.resources.priceSource, "fred"))
-  let updatedOn: string | null = null
-  for (const { series } of linked) {
-    const on = await fetchFredUpdatedOn(series!, apiKey, fetchImpl)
-    if (!updatedOn || on > updatedOn) updatedOn = on
-  }
-
-  const last = await lastAppliedOn("fred", db)
-  if (updatedOn && updatedOn === last) {
-    return unchanged(last, `series last updated ${last} is already applied`)
-  }
-  return importFred({ apiKey, holdLargeMoves: true, fetch: fetchImpl }, db)
+  return importFred(
+    {
+      apiKey,
+      holdLargeMoves: true,
+      unlessUpdatedOn: await lastAppliedOn("fred", db),
+      fetch: fetchImpl,
+    },
+    db
+  )
 }
 
-/** 마지막으로 반영(updated)하거나 확인(unchanged)한 출처 갱신일. 실패한 실행은 치지 않는다. */
+// 마지막으로 반영(updated)하거나 확인(unchanged)한 출처 갱신일. 실패한 실행은 치지 않는다.
 async function lastAppliedOn(
   source: schema.PriceSource,
   db: Db
@@ -172,7 +158,7 @@ async function lastAppliedOn(
 function unchanged(sourceUpdatedOn: string | null, message: string): SourceRun {
   return {
     sourceUpdatedOn,
-    result: { inserted: 0, revised: 0, held: 0, changedResourceIds: [] },
+    result: noChanges(),
     message,
   }
 }
@@ -185,7 +171,7 @@ function endOfDay(date: string): Date {
   return new Date(`${date}T23:59:59Z`)
 }
 
-/** 출처 하나의 모든 요청이 같은 마감을 공유한다. */
+// 출처 하나의 모든 요청이 같은 마감을 공유한다.
 function withDeadline(fetchImpl: typeof fetch, ms: number): typeof fetch {
   const signal = AbortSignal.timeout(ms)
   return ((input: Parameters<typeof fetch>[0], init?: RequestInit) =>

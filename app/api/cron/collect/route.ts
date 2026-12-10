@@ -9,9 +9,6 @@ import { revalidatePath } from "next/cache"
 
 import { collectPrices } from "@/db/prices/collect"
 
-// 함수 제한 시간(ADR 0001). vercel.json의 app/**/route.ts 설정과 같다.
-export const maxDuration = 60
-
 export async function GET(request: Request): Promise<Response> {
   if (
     !authorized(request.headers.get("authorization"), process.env.CRON_SECRET)

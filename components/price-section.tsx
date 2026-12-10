@@ -4,8 +4,16 @@ import type { PriceHistory } from "@/db/queries/prices"
 import type { ResourceDetail } from "@/db/queries/resources"
 import { CHANGE_PERIODS } from "@/lib/prices/change-rate"
 import { formatChange, formatMonth, formatUsd } from "@/lib/prices/format"
+import { changeTone, type HeatTone } from "@/lib/prices/heatmap"
 
 import { PriceChart } from "./price-chart"
+
+const TONE_TEXT: Record<HeatTone, string> = {
+  up: "text-up",
+  down: "text-down",
+  flat: "text-muted-foreground",
+  none: "text-muted-foreground",
+}
 
 export function PriceSection({
   resource,
@@ -32,11 +40,7 @@ export function PriceSection({
               <dd
                 className={cn(
                   "text-lg font-semibold tabular-nums",
-                  rate === null || formatChange(rate) === "0.0%"
-                    ? "text-muted-foreground"
-                    : rate > 0
-                      ? "text-up"
-                      : "text-down"
+                  TONE_TEXT[changeTone(rate)]
                 )}
               >
                 {rate === null ? (

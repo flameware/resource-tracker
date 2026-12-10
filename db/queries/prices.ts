@@ -13,11 +13,9 @@ import { prices, resources } from "../schema"
 export type PriceHistory = {
   points: PricePoint[]
   summary: ChangeSummary
-  /** 최신 확정 가격의 `prices.source`. */
   source: string
 }
 
-/** 한 자원의 확정 월 가격 전체(오래된 순). 확정 가격이 없으면 null. */
 export async function getPriceHistory(
   slug: string,
   db: Db = getDb()

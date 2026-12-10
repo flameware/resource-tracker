@@ -195,6 +195,75 @@ describe("applyPrices", () => {
     })
   })
 
+  it("규칙을 켜면 전월 대비 50% 넘게 고쳐진 자동 값을 보류한다", async () => {
+    await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 100 },
+        { resourceId: copper, month: "2026-11-01", value: 105 },
+      ],
+      DAILY,
+      db
+    )
+
+    const result = await applyPrices(
+      [{ resourceId: copper, month: "2026-11-01", value: 210 }],
+      DAILY,
+      db
+    )
+
+    expect(result).toMatchObject({ inserted: 0, revised: 1, held: 1 })
+    expect((await stored(copper))[1]).toMatchObject({
+      value: 210,
+      status: "held",
+    })
+  })
+
+  it("보류된 자동 값은 고쳐진 값이 검증을 통과해도 보류로 둔다", async () => {
+    await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 100 },
+        { resourceId: copper, month: "2026-11-01", value: 300 },
+      ],
+      DAILY,
+      db
+    )
+
+    const result = await applyPrices(
+      [{ resourceId: copper, month: "2026-11-01", value: 110 }],
+      DAILY,
+      db
+    )
+
+    expect(result).toMatchObject({ inserted: 0, revised: 1, held: 1 })
+    expect((await stored(copper))[1]).toMatchObject({
+      value: 110,
+      status: "held",
+    })
+  })
+
+  it("규칙을 끄면 크게 고쳐진 자동 값도 이전 상태를 유지한다", async () => {
+    await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 100 },
+        { resourceId: copper, month: "2026-11-01", value: 105 },
+      ],
+      BACKFILL,
+      db
+    )
+
+    const result = await applyPrices(
+      [{ resourceId: copper, month: "2026-11-01", value: 210 }],
+      BACKFILL,
+      db
+    )
+
+    expect(result).toMatchObject({ inserted: 0, revised: 1, held: 0 })
+    expect((await stored(copper))[1]).toMatchObject({
+      value: 210,
+      status: "confirmed",
+    })
+  })
+
   it("수동 값은 건드리지 않는다", async () => {
     await db.insert(schema.prices).values({
       resourceId: copper,
@@ -246,6 +315,49 @@ describe("applyPrices", () => {
     )
 
     expect(result.changedResourceIds.sort()).toEqual([copper, silver].sort())
+  })
+
+  it("보류로만 들어가거나 고쳐진 자원은 바뀐 자원으로 알리지 않는다", async () => {
+    await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 100 },
+        { resourceId: gold, month: "2026-10-01", value: 100 },
+        { resourceId: gold, month: "2026-11-01", value: 300 },
+      ],
+      DAILY,
+      db
+    )
+
+    const result = await applyPrices(
+      [
+        { resourceId: copper, month: "2026-11-01", value: null },
+        { resourceId: gold, month: "2026-11-01", value: 310 },
+      ],
+      DAILY,
+      db
+    )
+
+    expect(result).toMatchObject({ inserted: 1, revised: 1, held: 2 })
+    expect(result.changedResourceIds).toEqual([])
+  })
+
+  it("확정 값이 보류로 바뀌면 바뀐 자원으로 알린다", async () => {
+    await applyPrices(
+      [
+        { resourceId: copper, month: "2026-10-01", value: 100 },
+        { resourceId: copper, month: "2026-11-01", value: 105 },
+      ],
+      DAILY,
+      db
+    )
+
+    const result = await applyPrices(
+      [{ resourceId: copper, month: "2026-11-01", value: 210 }],
+      DAILY,
+      db
+    )
+
+    expect(result.changedResourceIds).toEqual([copper])
   })
 
   it("같은 입력을 두 번 적용하면 두 번째는 아무것도 바꾸지 않는다", async () => {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   downloadPinkSheet,
-  downloadPinkSheetIfModified,
   findMonthlyFileUrl,
   PINK_SHEET_PAGE_URL,
   PinkSheetError,
@@ -82,7 +81,7 @@ describe("downloadPinkSheet", () => {
   })
 })
 
-describe("downloadPinkSheetIfModified", () => {
+describe("downloadPinkSheet(since)", () => {
   function conditionalFetch(lastModified: string) {
     const sent: (string | null)[] = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -104,9 +103,9 @@ describe("downloadPinkSheetIfModified", () => {
   it("파일이 그 뒤로 바뀌지 않았으면(304) 내려받지 않고 null이다", async () => {
     const { fetch, sent } = conditionalFetch("Wed, 02 Dec 2026 20:08:47 GMT")
 
-    const file = await downloadPinkSheetIfModified(
-      new Date("2026-12-02T23:59:59Z"),
-      fetch
+    const file = await downloadPinkSheet(
+      fetch,
+      new Date("2026-12-02T23:59:59Z")
     )
 
     expect(file).toBeNull()
@@ -116,9 +115,9 @@ describe("downloadPinkSheetIfModified", () => {
   it("바뀌었으면 파일을 내려받는다", async () => {
     const { fetch } = conditionalFetch("Mon, 04 Jan 2027 20:00:00 GMT")
 
-    const file = await downloadPinkSheetIfModified(
-      new Date("2026-12-02T23:59:59Z"),
-      fetch
+    const file = await downloadPinkSheet(
+      fetch,
+      new Date("2026-12-02T23:59:59Z")
     )
 
     expect(file?.url).toBe(MONTHLY)

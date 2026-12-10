@@ -15,7 +15,7 @@ import { Pool } from "pg"
 
 import { pgConnection } from "../db/connection"
 import type { Db } from "../db/index"
-import { withFetchLog, type FetchRun } from "../db/prices/fetch-log"
+import { messageOf, withFetchLog, type FetchRun } from "../db/prices/fetch-log"
 import { FredKeyMissingError, importFred } from "../db/prices/fred"
 import { importPinkSheet } from "../db/prices/pink-sheet"
 import * as schema from "../db/schema"
@@ -84,7 +84,7 @@ async function main() {
   }
 }
 
-/** 한 출처를 적재하고 결과를 출력한다. 키가 없어 건너뛴 FRED는 실패로 치지 않는다. */
+// 키가 없어 건너뛴 FRED는 실패로 치지 않는다.
 async function backfill(
   label: string,
   source: schema.PriceSource,
@@ -106,14 +106,6 @@ async function backfill(
     console.error(`[prices-backfill] ${label} failed:`, messageOf(error))
     return "failed"
   }
-}
-
-function messageOf(error: unknown): string {
-  if (!(error instanceof Error)) return String(error)
-  const inner: unknown = (error as { cause?: unknown }).cause
-  return inner instanceof Error
-    ? `${error.message} — ${inner.message}`
-    : error.message
 }
 
 main().catch((error: unknown) => {

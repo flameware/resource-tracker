@@ -13,20 +13,24 @@ import { formatChange } from "@/lib/prices/format"
 import { heatStep } from "@/lib/prices/heatmap"
 
 // 칠한 칸은 hover에도 제 색을 지키고 테두리만 바뀐다.
-const HEAT_FILL: Record<string, string> = {
-  "up-1": "bg-heat-up-1 hover:bg-heat-up-1",
-  "up-2": "bg-heat-up-2 hover:bg-heat-up-2",
-  "up-3": "bg-heat-up-3 hover:bg-heat-up-3",
-  "down-1": "bg-heat-down-1 hover:bg-heat-down-1",
-  "down-2": "bg-heat-down-2 hover:bg-heat-down-2",
-  "down-3": "bg-heat-down-3 hover:bg-heat-down-3",
+const HEAT_FILL: Record<"up" | "down", Record<1 | 2 | 3, string>> = {
+  up: {
+    1: "bg-heat-up-1 hover:bg-heat-up-1",
+    2: "bg-heat-up-2 hover:bg-heat-up-2",
+    3: "bg-heat-up-3 hover:bg-heat-up-3",
+  },
+  down: {
+    1: "bg-heat-down-1 hover:bg-heat-down-1",
+    2: "bg-heat-down-2 hover:bg-heat-down-2",
+    3: "bg-heat-down-3 hover:bg-heat-down-3",
+  },
 }
 
 function heatCell(element: HeatElement, period: ChangePeriod) {
   if (!element.rates) return { step: null, rate: null, fill: null }
   const rate = element.rates[period]
   const step = heatStep(rate, period)
-  const fill = HEAT_FILL[`${step.tone}-${step.level}`]
+  const fill = step.level === 0 ? null : HEAT_FILL[step.tone][step.level]
   return {
     step,
     rate,

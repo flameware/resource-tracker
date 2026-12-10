@@ -25,7 +25,6 @@ export function messageOf(error: unknown): string {
     : error.message
 }
 
-/** `run`이 끝나면 updated/unchanged를, 던지면 failed를 남긴다. 에러는 다시 던진다. */
 export async function withFetchLog<R extends FetchRun>(
   source: schema.PriceSource,
   run: () => Promise<R>,

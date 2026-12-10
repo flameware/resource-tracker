@@ -5,6 +5,8 @@
  *   전월(그 앞의 가장 가까운 값이 있는 달) 대비 50% 넘게 움직인 새 값도 보류한다.
  *   과거 적재는 끄고, 일일 수집기는 켠다.
  * - 이미 있는 자동 값이 바뀌었으면 덮어쓰고 수정 건수를 센다. 수동 값은 건드리지 않는다.
+ *   `holdLargeMoves`를 켜면 고쳐진 값도 새 값처럼 다시 검증해 보류할 수 있다. 다만 보류였던 값을
+ *   저절로 확정하지는 않는다.
  */
 import { and, eq, inArray } from "drizzle-orm"
 
@@ -16,7 +18,6 @@ import * as schema from "../schema"
 export type PriceObservation = MonthlyValue & { resourceId: number }
 
 export type ApplyOptions = {
-  /** `prices.source`에 남길 출처 이름. */
   source: string
   holdLargeMoves: boolean
 }
@@ -24,13 +25,22 @@ export type ApplyOptions = {
 export type PriceCounts = {
   inserted: number
   revised: number
-  /** 이번 실행에서 보류로 저장한 건수(새 값과 수정 값 모두). */
+  // 새 값과 수정 값 모두
   held: number
 }
 
 export type ApplyResult = PriceCounts & {
-  /** 값을 넣거나 고친 자원. 수집기는 이 자원의 상세 페이지만 다시 생성한다. */
   changedResourceIds: number[]
+}
+
+export const NO_COUNTS: Readonly<PriceCounts> = {
+  inserted: 0,
+  revised: 0,
+  held: 0,
+}
+
+export function noChanges(): ApplyResult {
+  return { ...NO_COUNTS, changedResourceIds: [] }
 }
 
 const LARGE_MOVE = 0.5
@@ -51,12 +61,7 @@ export async function applyPrices(
   options: ApplyOptions,
   db: Db = getDb()
 ): Promise<ApplyResult> {
-  const result: ApplyResult = {
-    inserted: 0,
-    revised: 0,
-    held: 0,
-    changedResourceIds: [],
-  }
+  const result = noChanges()
   if (observations.length === 0) return result
 
   const incoming = new Map<number, Map<string, number | null>>()
@@ -90,6 +95,8 @@ export async function applyPrices(
       month: string
       set: Pick<Stored, "value" | "status">
     }[] = []
+    // 화면은 확정 값만 보여 준다. 보류로만 들어가거나 고쳐진 자원은 다시 생성할 필요가 없다.
+    const changed = new Set<number>()
 
     for (const [resourceId, months] of incoming) {
       const before = existing.get(resourceId) ?? new Map<string, Stored>()
@@ -126,13 +133,13 @@ export async function applyPrices(
             })
             result.inserted++
             if (status === "held") result.held++
+            else changed.add(resourceId)
           } else if (old.inputMethod === "auto" && old.value !== value) {
+            // 빈 값이 채워지면 새 값처럼 판정한다. 일일 수집기는 고쳐진 값도 다시 검증하되,
+            // 통과해도 보류였던 값을 저절로 확정하지는 않는다.
+            const recheck = statusForNewValue()
             const status: schema.PriceStatus =
-              value === null
-                ? "held"
-                : old.value === null
-                  ? statusForNewValue()
-                  : old.status
+              old.value === null || recheck === "held" ? recheck : old.status
             revisions.push({
               resourceId,
               month,
@@ -140,15 +147,16 @@ export async function applyPrices(
             })
             result.revised++
             if (status === "held") result.held++
+            if (status === "confirmed" || old.status === "confirmed") {
+              changed.add(resourceId)
+            }
           }
         }
         if (value !== null) previous = value
       }
     }
 
-    result.changedResourceIds = [
-      ...new Set([...inserts, ...revisions].map((r) => r.resourceId)),
-    ]
+    result.changedResourceIds = [...changed]
     for (let i = 0; i < inserts.length; i += INSERT_CHUNK) {
       await tx.insert(schema.prices).values(inserts.slice(i, i + INSERT_CHUNK))
     }

@@ -1,6 +1,6 @@
 import type { Grade } from "@/db/schema"
 import {
-  CHANGE_PERIODS,
+  periodLabel,
   type ChangePeriod,
   type ChangeSummary,
 } from "@/lib/prices/change-rate"
@@ -71,8 +71,7 @@ export function heatLabel(element: HeatElement, period: ChangePeriod): string {
   const base = elementLabel(element)
   if (!element.rates) return base
   const rate = element.rates[period]
-  const label = CHANGE_PERIODS.find((p) => p.key === period)!.label
-  return `${base}, ${label} ${rate === null ? "변동률 없음" : formatChange(rate)}`
+  return `${base}, ${periodLabel(period)} ${rate === null ? "변동률 없음" : formatChange(rate)}`
 }
 
 export function resourceHref(slug: string): string {

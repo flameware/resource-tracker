@@ -220,7 +220,8 @@ describe("collectPrices", () => {
       inserted: 12,
       held: 1,
     })
-    expect(revalidated.at(-1)).toContain("/resources/copper")
+    // 보류된 값은 화면에 보이지 않으므로 구리 상세는 다시 생성하지 않는다.
+    expect(revalidated.at(-1)).not.toContain("/resources/copper")
   })
 
   it("파일이 마지막 반영 뒤로 바뀌지 않았으면(304) 적용하지 않고 unchanged로 남긴다", async () => {
@@ -276,7 +277,7 @@ describe("collectPrices", () => {
   })
 
   it("한 출처가 실패해도 다른 출처는 반영하고 실패 이유를 남긴다", async () => {
-    const { run } = collect({ pinkSheet: "down", fred: FRED_DECEMBER })
+    const { run, calls } = collect({ pinkSheet: "down", fred: FRED_DECEMBER })
     const report = await run
 
     expect(report.sources).toMatchObject([
@@ -292,6 +293,7 @@ describe("collectPrices", () => {
       { source: "fred", outcome: "updated" },
     ])
     expect(revalidated).toEqual([["/", "/resources/uranium"]])
+    expect(calls.filter((url) => url === `${FRED_API}series`)).toHaveLength(1)
   })
 
   it("FRED 키가 없으면 FRED만 건너뛰고 이유를 남긴다", async () => {

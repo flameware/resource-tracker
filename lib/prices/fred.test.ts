@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { downloadFredSeries, FredError } from "./fred"
+import { fetchFredObservations, fetchFredUpdatedOn, FredError } from "./fred"
 import {
   API_KEY,
   fakeFredFetch,
@@ -10,7 +10,7 @@ import {
   URANIUM_OBSERVATIONS,
 } from "./fred.fixture"
 
-describe("downloadFredSeries", () => {
+describe("FRED 시리즈", () => {
   it("관측값을 월 가격으로 바꾸고 시리즈 마지막 갱신일을 돌려준다", async () => {
     const { fetch, calls } = fakeFredFetch({
       series: () => json(seriesResponse()),
@@ -18,7 +18,10 @@ describe("downloadFredSeries", () => {
         json(observationsResponse(URANIUM_OBSERVATIONS)),
     })
 
-    const series = await downloadFredSeries("PURANUSDM", API_KEY, fetch)
+    const series = {
+      updatedOn: await fetchFredUpdatedOn("PURANUSDM", API_KEY, fetch),
+      values: await fetchFredObservations("PURANUSDM", API_KEY, fetch),
+    }
 
     expect(series).toEqual({
       updatedOn: "2026-12-01",
@@ -44,9 +47,9 @@ describe("downloadFredSeries", () => {
       "series/observations": () => json(observationsResponse([])),
     })
 
-    const series = await downloadFredSeries("PURANUSDM", API_KEY, fetch)
-
-    expect(series.updatedOn).toBe("2026-12-02")
+    expect(await fetchFredUpdatedOn("PURANUSDM", API_KEY, fetch)).toBe(
+      "2026-12-02"
+    )
   })
 
   it("FRED 오류는 error_message로 실패하고 키를 드러내지 않는다", async () => {
@@ -62,7 +65,7 @@ describe("downloadFredSeries", () => {
       "series/observations": () => json(observationsResponse([])),
     })
 
-    const error = await downloadFredSeries("NOPE", API_KEY, fetch).catch(
+    const error = await fetchFredUpdatedOn("NOPE", API_KEY, fetch).catch(
       (e: unknown) => e
     )
 
@@ -79,7 +82,7 @@ describe("downloadFredSeries", () => {
     })
 
     await expect(
-      downloadFredSeries("PURANUSDM", API_KEY, fetch)
+      fetchFredObservations("PURANUSDM", API_KEY, fetch)
     ).rejects.toThrow(/2026-10-15/)
   })
 })

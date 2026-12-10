@@ -10,13 +10,6 @@ export class FredError extends Error {
   override name = "FredError"
 }
 
-export type FredSeries = {
-  /** 시리즈 `last_updated`를 UTC 날짜(`YYYY-MM-DD`)로. */
-  updatedOn: string
-  /** 오래된 달부터의 월 가격. 시리즈 시작 전의 빈 값은 빼고, 중간의 빈 값(".")은 null. */
-  values: MonthlyValue[]
-}
-
 async function get(
   fetchImpl: typeof fetch,
   path: string,
@@ -72,7 +65,6 @@ function parseObservations(raw: unknown): MonthlyValue[] {
   return values
 }
 
-/** 시리즈의 마지막 갱신일만 읽는다. 수집기는 이 값이 그대로면 관측값을 받지 않는다. */
 export async function fetchFredUpdatedOn(
   seriesId: string,
   apiKey: string,
@@ -84,17 +76,17 @@ export async function fetchFredUpdatedOn(
   return parseLastUpdated(meta.seriess?.[0]?.last_updated)
 }
 
-export async function downloadFredSeries(
+/** 오래된 달부터의 월 가격. 시리즈 시작 전의 빈 값은 빼고, 중간의 빈 값(".")은 null. */
+export async function fetchFredObservations(
   seriesId: string,
   apiKey: string,
   fetchImpl: typeof fetch = fetch
-): Promise<FredSeries> {
-  const updatedOn = await fetchFredUpdatedOn(seriesId, apiKey, fetchImpl)
+): Promise<MonthlyValue[]> {
   const data = (await get(
     fetchImpl,
     "series/observations",
     seriesId,
     apiKey
   )) as { observations?: unknown }
-  return { updatedOn, values: parseObservations(data.observations) }
+  return parseObservations(data.observations)
 }

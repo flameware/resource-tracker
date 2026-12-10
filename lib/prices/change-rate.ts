@@ -8,6 +8,10 @@ export const CHANGE_PERIODS = [
 
 export type ChangePeriod = (typeof CHANGE_PERIODS)[number]["key"]
 
+export function periodLabel(period: ChangePeriod): string {
+  return CHANGE_PERIODS.find((p) => p.key === period)!.label
+}
+
 /** month는 그 달 1일(`YYYY-MM-01`). */
 export type PriceRow = {
   month: string

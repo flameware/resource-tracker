@@ -10,7 +10,11 @@ import {
 } from "@/components/ui/segmented-control"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { groupByPrimaryCategory, type HeatElement } from "@/lib/elements"
-import { CHANGE_PERIODS, type ChangePeriod } from "@/lib/prices/change-rate"
+import {
+  CHANGE_PERIODS,
+  periodLabel,
+  type ChangePeriod,
+} from "@/lib/prices/change-rate"
 import { HEAT_SCALES } from "@/lib/prices/heatmap"
 
 export function HomeHeatmap({
@@ -62,12 +66,11 @@ function Legend({ period }: { period: ChangePeriod }) {
     { label: `+${mid}~${high}%`, className: "bg-heat-up-2" },
     { label: `+${high}% 이상`, className: "bg-heat-up-3" },
   ]
-  const label = CHANGE_PERIODS.find((p) => p.key === period)!.label
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
       <span className="text-muted-foreground">
-        {label} 변동률 (최신 확정 월 기준)
+        {periodLabel(period)} 변동률 (최신 확정 월 기준)
       </span>
       <ul aria-label="색 범례" className="flex flex-wrap gap-1">
         {steps.map((step) => (

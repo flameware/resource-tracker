@@ -28,7 +28,7 @@ export type PinkSheet = {
 const MONTHLY_LINK =
   /href="(https:\/\/thedocs\.worldbank\.org\/[^"]*\/CMO-Historical-Data-Monthly\.xlsx)"/gi
 
-/** 파일 주소는 해마다 바뀌므로 Commodity Markets 페이지에서 찾는다. 정확히 하나여야 한다. */
+// 파일 주소는 해마다 바뀌므로 Commodity Markets 페이지에서 찾는다.
 export function findMonthlyFileUrl(html: string): string {
   const urls = [...new Set([...html.matchAll(MONTHLY_LINK)].map((m) => m[1]!))]
   if (urls.length !== 1) {
@@ -59,26 +59,20 @@ async function get(
   return response
 }
 
-export async function downloadPinkSheet(
-  fetchImpl: typeof fetch = fetch
-): Promise<PinkSheetFile> {
-  return (await download(fetchImpl))!
-}
-
 /**
- * 파일이 `since` 뒤로 바뀌지 않았으면(조건부 GET → 304) 내려받지 않고 null이다.
+ * `since`를 주면 조건부 GET을 보내고, 파일이 그 뒤로 바뀌지 않았으면(304) 내려받지 않고 null이다.
  * 주소는 해마다 바뀌므로 페이지는 매번 읽는다. 주소가 바뀐 새 파일은 Last-Modified도 새로우므로 200이다.
  */
-export async function downloadPinkSheetIfModified(
-  since: Date,
-  fetchImpl: typeof fetch = fetch
-): Promise<PinkSheetFile | null> {
-  return download(fetchImpl, since)
-}
-
-async function download(
+export function downloadPinkSheet(
+  fetchImpl?: typeof fetch
+): Promise<PinkSheetFile>
+export function downloadPinkSheet(
   fetchImpl: typeof fetch,
-  since?: Date
+  since: Date | null
+): Promise<PinkSheetFile | null>
+export async function downloadPinkSheet(
+  fetchImpl: typeof fetch = fetch,
+  since: Date | null = null
 ): Promise<PinkSheetFile | null> {
   const page = await get(fetchImpl, PINK_SHEET_PAGE_URL)
   const url = findMonthlyFileUrl(await page.text())
@@ -143,7 +137,6 @@ function pad(n: number): string {
   return String(n).padStart(2, "0")
 }
 
-/** xlsx를 열 이름별 월 가격으로 바꾼다. 시트·열·형식이 예상과 다르면 PinkSheetError. */
 export async function parsePinkSheet(
   file: Buffer | ArrayBuffer | Uint8Array,
   seriesNames: readonly string[]

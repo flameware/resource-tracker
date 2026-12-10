@@ -9,16 +9,21 @@ export const HEAT_SCALES: Record<ChangePeriod, readonly [number, number]> = {
 }
 
 export type HeatTone = "up" | "down" | "flat" | "none"
-export type HeatStep = { tone: HeatTone; level: 0 | 1 | 2 | 3 }
+export type HeatStep =
+  | { tone: "up" | "down"; level: 1 | 2 | 3 }
+  | { tone: "flat" | "none"; level: 0 }
+
+export function changeTone(rate: number | null): HeatTone {
+  if (rate === null) return "none"
+  // 화면에 0.0%로 보이는 값에 색을 입히면 부호 없는 글자와 색이 어긋난다.
+  if (formatChange(rate) === "0.0%") return "flat"
+  return rate > 0 ? "up" : "down"
+}
 
 export function heatStep(rate: number | null, period: ChangePeriod): HeatStep {
-  if (rate === null) return { tone: "none", level: 0 }
-  // 화면에 0.0%로 보이는 값에 색을 입히면 부호 없는 글자와 색이 어긋난다.
-  if (formatChange(rate) === "0.0%") return { tone: "flat", level: 0 }
+  const tone = changeTone(rate)
+  if (tone === "none" || tone === "flat") return { tone, level: 0 }
   const [mid, high] = HEAT_SCALES[period]
-  const size = Math.abs(rate)
-  return {
-    tone: rate > 0 ? "up" : "down",
-    level: size >= high ? 3 : size >= mid ? 2 : 1,
-  }
+  const size = Math.abs(rate!)
+  return { tone, level: size >= high ? 3 : size >= mid ? 2 : 1 }
 }
