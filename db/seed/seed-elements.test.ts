@@ -1,0 +1,120 @@
+import { eq, sql } from "drizzle-orm"
+import { beforeEach, describe, expect, it } from "vitest"
+
+import * as schema from "../schema"
+import { createTestDb, type TestDb } from "../test-db"
+import { CATEGORIES, ELEMENT_CATEGORIES, ELEMENT_PRICING } from "./catalog"
+import { ELEMENTS } from "./elements"
+import { seedElements } from "./seed-elements"
+
+describe("원소 데이터", () => {
+  it("원자번호 1–118이 빠짐없이 순서대로 있다", () => {
+    expect(ELEMENTS.map((e) => e.atomicNumber)).toEqual(
+      Array.from({ length: 118 }, (_, i) => i + 1)
+    )
+  })
+
+  it("기호와 이름이 겹치지 않는다", () => {
+    for (const key of ["symbol", "nameEn", "nameKo"] as const) {
+      expect(new Set(ELEMENTS.map((e) => e[key])).size).toBe(118)
+    }
+  })
+
+  it("모든 원소가 카테고리를 갖고, 카테고리 이름은 정의된 것뿐이다", () => {
+    const known = new Set<string>(CATEGORIES.map((c) => c.slug))
+    const symbols = new Set(ELEMENTS.map((e) => e.symbol))
+    expect(new Set(Object.keys(ELEMENT_CATEGORIES))).toEqual(symbols)
+    for (const slugs of Object.values(ELEMENT_CATEGORIES)) {
+      expect(slugs.length).toBeGreaterThan(0)
+      for (const slug of slugs) expect(known.has(slug)).toBe(true)
+    }
+  })
+
+  it("등급·가격 지표는 실제 원소에만 붙는다", () => {
+    const symbols = new Set(ELEMENTS.map((e) => e.symbol))
+    for (const symbol of Object.keys(ELEMENT_PRICING)) {
+      expect(symbols.has(symbol)).toBe(true)
+    }
+  })
+})
+
+describe("seedElements", () => {
+  let db: TestDb
+
+  beforeEach(async () => {
+    db = await createTestDb()
+  })
+
+  it("두 번 돌려도 원소 118행, 카테고리 연결 수가 그대로다", async () => {
+    const first = await seedElements(db)
+    const second = await seedElements(db)
+    expect(first).toEqual(second)
+    expect(await db.$count(schema.resources)).toBe(118)
+    expect(await db.$count(schema.resourceCategories)).toBe(first.links)
+  })
+
+  it("모든 원소가 주 카테고리를 정확히 하나 갖는다", async () => {
+    await seedElements(db)
+    const rows = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from resources r
+      where (select count(*) from resource_categories rc
+             where rc.resource_id = r.id and rc.is_primary) <> 1
+    `)
+    expect(rows.rows[0]?.n).toBe(0)
+  })
+
+  it("A등급 자원과 대리 가격이 시드대로 들어간다", async () => {
+    await seedElements(db)
+    const graded = await db
+      .select({
+        symbol: schema.resources.symbol,
+        grade: schema.resources.grade,
+      })
+      .from(schema.resources)
+      .where(eq(schema.resources.grade, "A"))
+    expect(graded.map((r) => r.symbol).sort()).toEqual([
+      "Ag",
+      "Al",
+      "Au",
+      "Cu",
+      "Fe",
+      "K",
+      "Ni",
+      "P",
+      "Pb",
+      "Pt",
+      "Sn",
+      "U",
+      "Zn",
+    ])
+
+    const [iron] = await db
+      .select()
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "Fe"))
+    expect(iron?.proxyLabel).toBe("철광석(Fe 62%)")
+    expect(iron?.kgPerUnit).toBeNull()
+    expect(iron?.gridRow).toBe(4)
+    expect(iron?.gridCol).toBe(8)
+  })
+
+  it("다시 돌려도 관리자가 쓴 공부 콘텐츠는 지우지 않는다", async () => {
+    await seedElements(db)
+    await db
+      .update(schema.resources)
+      .set({
+        summary: "전기 전도성이 높아 전선에 쓴다",
+        reviewStatus: "reviewed",
+      })
+      .where(eq(schema.resources.symbol, "Cu"))
+
+    await seedElements(db)
+
+    const [copper] = await db
+      .select()
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "Cu"))
+    expect(copper?.summary).toBe("전기 전도성이 높아 전선에 쓴다")
+    expect(copper?.reviewStatus).toBe("reviewed")
+  })
+})
