@@ -41,9 +41,7 @@
         "categories_slug_unique": {
           "name": "categories_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -128,12 +126,8 @@
           "name": "exposures_resource_id_resources_id_fk",
           "tableFrom": "exposures",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -141,12 +135,8 @@
           "name": "exposures_stock_id_stocks_id_fk",
           "tableFrom": "exposures",
           "tableTo": "stocks",
-          "columnsFrom": [
-            "stock_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["stock_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -154,11 +144,7 @@
       "compositePrimaryKeys": {
         "exposures_pkey": {
           "name": "exposures_pkey",
-          "columns": [
-            "resource_id",
-            "stock_id",
-            "relation"
-          ]
+          "columns": ["resource_id", "stock_id", "relation"]
         }
       },
       "uniqueConstraints": {},
@@ -321,9 +307,7 @@
         "industries_slug_unique": {
           "name": "industries_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -391,12 +375,8 @@
           "name": "prices_resource_id_resources_id_fk",
           "tableFrom": "prices",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -404,10 +384,7 @@
       "compositePrimaryKeys": {
         "prices_pkey": {
           "name": "prices_pkey",
-          "columns": [
-            "resource_id",
-            "month"
-          ]
+          "columns": ["resource_id", "month"]
         }
       },
       "uniqueConstraints": {},
@@ -471,12 +448,8 @@
           "name": "productions_resource_id_resources_id_fk",
           "tableFrom": "productions",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -484,11 +457,7 @@
       "compositePrimaryKeys": {
         "productions_pkey": {
           "name": "productions_pkey",
-          "columns": [
-            "resource_id",
-            "country_code",
-            "year"
-          ]
+          "columns": ["resource_id", "country_code", "year"]
         }
       },
       "uniqueConstraints": {},
@@ -567,12 +536,8 @@
           "name": "resource_categories_resource_id_resources_id_fk",
           "tableFrom": "resource_categories",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -580,12 +545,8 @@
           "name": "resource_categories_category_id_categories_id_fk",
           "tableFrom": "resource_categories",
           "tableTo": "categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -593,10 +554,7 @@
       "compositePrimaryKeys": {
         "resource_categories_pkey": {
           "name": "resource_categories_pkey",
-          "columns": [
-            "resource_id",
-            "category_id"
-          ]
+          "columns": ["resource_id", "category_id"]
         }
       },
       "uniqueConstraints": {},
@@ -676,12 +634,8 @@
           "name": "resource_notes_resource_id_resources_id_fk",
           "tableFrom": "resource_notes",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -840,24 +794,17 @@
         "resources_slug_unique": {
           "name": "resources_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         },
         "resources_atomic_number_unique": {
           "name": "resources_atomic_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "atomic_number"
-          ]
+          "columns": ["atomic_number"]
         },
         "resources_grid_cell": {
           "name": "resources_grid_cell",
           "nullsNotDistinct": false,
-          "columns": [
-            "grid_row",
-            "grid_col"
-          ]
+          "columns": ["grid_row", "grid_col"]
         }
       },
       "policies": {},
@@ -954,10 +901,7 @@
         "stocks_market_ticker": {
           "name": "stocks_market_ticker",
           "nullsNotDistinct": false,
-          "columns": [
-            "market",
-            "ticker"
-          ]
+          "columns": ["market", "ticker"]
         }
       },
       "policies": {},
@@ -1024,12 +968,8 @@
           "name": "usages_resource_id_resources_id_fk",
           "tableFrom": "usages",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1037,12 +977,8 @@
           "name": "usages_industry_id_industries_id_fk",
           "tableFrom": "usages",
           "tableTo": "industries",
-          "columnsFrom": [
-            "industry_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["industry_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1050,11 +986,7 @@
       "compositePrimaryKeys": {
         "usages_pkey": {
           "name": "usages_pkey",
-          "columns": [
-            "resource_id",
-            "industry_id",
-            "year"
-          ]
+          "columns": ["resource_id", "industry_id", "year"]
         }
       },
       "uniqueConstraints": {},
@@ -1091,12 +1023,8 @@
           "name": "watchlist_resource_id_resources_id_fk",
           "tableFrom": "watchlist",
           "tableTo": "resources",
-          "columnsFrom": [
-            "resource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["resource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }

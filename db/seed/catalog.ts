@@ -174,9 +174,14 @@ export const ELEMENT_CATEGORIES: Record<string, readonly CategorySlug[]> = {
 /** 등급과 가격 지표. 여기 없는 원소는 C등급이고 가격 필드를 모두 비운다. */
 export type PricingSeed = {
   grade: Grade
-  /** 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID). */
+  /**
+   * 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID,
+   * IMF는 `External` 시트 1행의 코드이고 코드가 없는 열은 2행의 설명).
+   */
   priceSource?: PriceSource
   priceSeries?: string
+  /** 출처 값을 이 수로 나눠 거래 단위 가격으로 저장한다(출처 단위와 거래 단위가 다를 때만). */
+  priceDivisor?: number
   benchmarkLabel?: string
   proxyLabel?: string
   tradeUnit?: string
@@ -185,6 +190,8 @@ export type PricingSeed = {
 
 const pinkSheet = (priceSeries: string) =>
   ({ priceSource: "pink_sheet", priceSeries }) as const
+const imf = (priceSeries: string) =>
+  ({ priceSource: "imf", priceSeries }) as const
 const TROY_OZ_KG = 0.0311034768
 const LB_KG = 0.45359237
 const LME = { benchmarkLabel: "LME 현물", tradeUnit: "mt", kgPerUnit: 1000 }
@@ -237,25 +244,31 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     priceSource: "fred",
     priceSeries: "PURANUSDM",
   },
-  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
-  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
+  // A등급: IMF 국제 원자재 가격(Primary Commodity Prices) 월별 시세(#52)
+  Co: { grade: "A", ...LME, ...imf("PCOBA") },
   Pd: {
-    grade: "B",
-    benchmarkLabel: "미국 Engelhard 미가공 금속",
+    grade: "A",
+    benchmarkLabel: "LME 현물",
     tradeUnit: "troy oz",
     kgPerUnit: TROY_OZ_KG,
+    ...imf("PPALLA"),
   },
+  // IMF 단위는 USD/t다. 거래 단위를 kg으로 두고 톤 값을 1,000으로 나눠 저장한다.
+  Mo: {
+    grade: "A",
+    benchmarkLabel: "LME 배소 정광",
+    proxyLabel: "배소 몰리브덴 정광(Mo 57–63%)",
+    tradeUnit: "kg",
+    ...imf("PLMMODY"),
+    priceDivisor: 1000,
+  },
+  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
+  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
   Rh: {
     grade: "B",
     benchmarkLabel: "미국 Engelhard 미가공 금속",
     tradeUnit: "troy oz",
     kgPerUnit: TROY_OZ_KG,
-  },
-  Co: {
-    grade: "B",
-    benchmarkLabel: "미국 현물 코발트 캐소드",
-    tradeUnit: "lb",
-    kgPerUnit: LB_KG,
   },
   Ga: {
     grade: "B",
@@ -287,12 +300,6 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     benchmarkLabel: "망간광석 중국 도착가(망간 함량 기준)",
     proxyLabel: "망간광석(Mn 44%)",
     tradeUnit: "mtu",
-  },
-  Mo: {
-    grade: "B",
-    benchmarkLabel: "미국 산화몰리브덴(Mo 57%)",
-    proxyLabel: "산화몰리브덴(MoO3)",
-    tradeUnit: "kg",
   },
   W: {
     grade: "B",

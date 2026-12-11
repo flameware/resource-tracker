@@ -332,10 +332,10 @@ describe("listManualPriceResources", () => {
 
     expect(resources.length).toBeGreaterThan(0)
     expect(resources.every((r) => r.grade === "B")).toBe(true)
-    expect(resources.find((r) => r.slug === "palladium")).toEqual({
+    expect(resources.find((r) => r.slug === "rhodium")).toEqual({
       id: expect.any(Number),
-      slug: "palladium",
-      nameKo: "팔라듐",
+      slug: "rhodium",
+      nameKo: "로듐",
       grade: "B",
       tradeUnit: "troy oz",
     })

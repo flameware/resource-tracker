@@ -76,12 +76,15 @@ describe("seedElements", () => {
       "Ag",
       "Al",
       "Au",
+      "Co",
       "Cu",
       "Fe",
       "K",
+      "Mo",
       "Ni",
       "P",
       "Pb",
+      "Pd",
       "Pt",
       "Sn",
       "U",
@@ -125,6 +128,50 @@ describe("seedElements", () => {
     )
   })
 
+  it("코발트·팔라듐·몰리브덴은 IMF 코드에 연결되고, 몰리브덴은 톤 값을 1,000으로 나눈 kg 단위 대리 가격이다", async () => {
+    await seedElements(db)
+    const rows = await db
+      .select({
+        symbol: schema.resources.symbol,
+        series: schema.resources.priceSeries,
+        divisor: schema.resources.priceDivisor,
+        benchmarkLabel: schema.resources.benchmarkLabel,
+        proxyLabel: schema.resources.proxyLabel,
+        tradeUnit: schema.resources.tradeUnit,
+        kgPerUnit: schema.resources.kgPerUnit,
+      })
+      .from(schema.resources)
+      .where(eq(schema.resources.priceSource, "imf"))
+    expect(
+      Object.fromEntries(rows.map(({ symbol, ...r }) => [symbol, r]))
+    ).toEqual({
+      Co: {
+        series: "PCOBA",
+        divisor: null,
+        benchmarkLabel: "LME 현물",
+        proxyLabel: null,
+        tradeUnit: "mt",
+        kgPerUnit: 1000,
+      },
+      Pd: {
+        series: "PPALLA",
+        divisor: null,
+        benchmarkLabel: "LME 현물",
+        proxyLabel: null,
+        tradeUnit: "troy oz",
+        kgPerUnit: 0.0311034768,
+      },
+      Mo: {
+        series: "PLMMODY",
+        divisor: 1000,
+        benchmarkLabel: "LME 배소 정광",
+        proxyLabel: "배소 몰리브덴 정광(Mo 57–63%)",
+        tradeUnit: "kg",
+        kgPerUnit: null,
+      },
+    })
+  })
+
   it("우라늄은 FRED PURANUSDM에 연결되고 파운드 단위 대리 가격이다", async () => {
     await seedElements(db)
     const [uranium] = await db
@@ -152,7 +199,7 @@ describe("seedElements", () => {
       })
       .from(schema.resources)
       .where(eq(schema.resources.grade, "B"))
-    expect(rows).toHaveLength(14)
+    expect(rows).toHaveLength(11)
     for (const row of rows) {
       expect(row.benchmarkLabel, row.symbol!).toBeTruthy()
       expect(row.tradeUnit, row.symbol!).toBeTruthy()
@@ -163,14 +210,14 @@ describe("seedElements", () => {
       .filter((r) => r.proxyLabel)
       .map((r) => r.symbol)
       .sort()
-    expect(proxies).toEqual(["Dy", "Li", "Mn", "Mo", "Nd", "Pr", "Tb", "W"])
+    expect(proxies).toEqual(["Dy", "Li", "Mn", "Nd", "Pr", "Tb", "W"])
     expect(bySymbol.Li).toMatchObject({
       proxyLabel: "탄산리튬(배터리급)",
       tradeUnit: "mt",
       kgPerUnit: null,
     })
     // 금속 가격은 kg당 가격을 갖는다. 1 lb = 0.45359237 kg
-    expect(bySymbol.Co).toMatchObject({
+    expect(bySymbol.Mg).toMatchObject({
       tradeUnit: "lb",
       kgPerUnit: 0.45359237,
     })

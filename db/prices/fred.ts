@@ -10,6 +10,7 @@ import { getDb, type Db } from "../index"
 import * as schema from "../schema"
 import {
   applyPrices,
+  inTradeUnit,
   noChanges,
   type ApplyResult,
   type PriceObservation,
@@ -43,6 +44,7 @@ export async function importFred(
     .select({
       id: schema.resources.id,
       series: schema.resources.priceSeries,
+      divisor: schema.resources.priceDivisor,
     })
     .from(schema.resources)
     .where(eq(schema.resources.priceSource, "fred"))
@@ -64,7 +66,13 @@ export async function importFred(
   const observations: PriceObservation[] = []
   for (const r of linked) {
     const values = await fetchFredObservations(r.series!, apiKey, options.fetch)
-    for (const v of values) observations.push({ resourceId: r.id, ...v })
+    for (const { month, value } of values) {
+      observations.push({
+        resourceId: r.id,
+        month,
+        value: inTradeUnit(value, r.divisor),
+      })
+    }
   }
 
   const result = await applyPrices(

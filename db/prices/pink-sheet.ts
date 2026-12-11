@@ -6,6 +6,7 @@ import { getDb, type Db } from "../index"
 import * as schema from "../schema"
 import {
   applyPrices,
+  inTradeUnit,
   noChanges,
   type ApplyResult,
   type PriceObservation,
@@ -25,6 +26,7 @@ export async function importPinkSheet(
     .select({
       id: schema.resources.id,
       series: schema.resources.priceSeries,
+      divisor: schema.resources.priceDivisor,
     })
     .from(schema.resources)
     .where(eq(schema.resources.priceSource, "pink_sheet"))
@@ -41,7 +43,11 @@ export async function importPinkSheet(
     }
   }
   const observations: PriceObservation[] = linked.flatMap((r) =>
-    sheet.series.get(r.series!)!.map((p) => ({ resourceId: r.id, ...p }))
+    sheet.series.get(r.series!)!.map(({ month, value }) => ({
+      resourceId: r.id,
+      month,
+      value: inTradeUnit(value, r.divisor),
+    }))
   )
   const result = await applyPrices(
     observations,
