@@ -25,7 +25,7 @@ export const iron: ContentSeed = {
   },
   usage: {
     year: 2025,
-    shares: { steel: 98, other: 2 },
+    shares: { steel: 98 },
   },
   exposures: [
     {

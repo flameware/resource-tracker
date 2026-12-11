@@ -200,26 +200,15 @@ describe("seedContent", () => {
     ])
   })
 
-  it("시드에서 빠진 노출은 초안이면 지우고, 검수 완료면 남긴다", async () => {
+  it("시드에 없는 노출은 초안이어도 지우지 않는다", async () => {
     await seedContent(db, [COPPER])
-    const [ls] = await db
-      .select({ id: schema.stocks.id })
-      .from(schema.stocks)
-      .where(eq(schema.stocks.ticker, "006260"))
-    await db
-      .update(schema.exposures)
-      .set({ reviewStatus: "reviewed" })
-      .where(eq(schema.exposures.stockId, ls!.id))
-
     await seedContent(db, [{ ...COPPER, exposures: [] }])
-    const left = await db.query.exposures.findMany({
-      columns: { stockId: true },
-    })
-    expect(left).toEqual([{ stockId: ls!.id }])
+    const left = await db.query.exposures.findMany()
+    expect(left).toHaveLength(2)
   })
 
-  it("종목은 (시장, 티커)로 upsert한다", async () => {
-    await db.insert(schema.stocks).values({ ...FCX, name: "옛 이름" })
+  it("이미 있는 종목은 (시장, 티커)로 찾고 이름을 덮어쓰지 않는다", async () => {
+    await db.insert(schema.stocks).values({ ...FCX, name: "관리자가 고친 이름" })
     await seedContent(db, [COPPER])
     const fcx = await db
       .select()
@@ -228,7 +217,24 @@ describe("seedContent", () => {
         and(eq(schema.stocks.market, "US"), eq(schema.stocks.ticker, "FCX"))
       )
     expect(fcx).toHaveLength(1)
-    expect(fcx[0]?.name).toBe("Freeport-McMoRan")
+    expect(fcx[0]?.name).toBe("관리자가 고친 이름")
+    expect(await db.query.exposures.findMany()).toHaveLength(2)
+  })
+
+  it("이미 있는 산업은 slug로 찾고 이름·설명을 덮어쓰지 않는다", async () => {
+    await db
+      .insert(schema.industries)
+      .values({ slug: "construction", nameKo: "관리자 건설", description: "메모" })
+    await seedContent(db, [COPPER])
+    const [construction] = await db
+      .select()
+      .from(schema.industries)
+      .where(eq(schema.industries.slug, "construction"))
+    expect(construction).toMatchObject({
+      nameKo: "관리자 건설",
+      description: "메모",
+    })
+    expect(await db.query.usages.findMany()).toHaveLength(2)
   })
 })
 
@@ -267,6 +273,7 @@ describe("A등급 콘텐츠 초안", () => {
       for (const e of c.exposures) expect(e.rationale.trim()).not.toBe("")
       const produced = c.production.countries.reduce((s, [, t]) => s + t, 0)
       expect(produced).toBeLessThanOrEqual(c.production.worldTotal)
+      expect(Object.keys(c.usage.shares)).not.toContain("other")
       const used = Object.values(c.usage.shares).reduce((s, v) => s + v, 0)
       expect(used).toBeLessThanOrEqual(100)
     }

@@ -1,14 +1,6 @@
-/**
- * A등급 자원의 공부 콘텐츠와 노출(AI 초안)을 적재한다(#24). 여러 번 돌려도 결과가 같다.
- *
- * - 산업은 slug로, 종목은 (시장, 티커)로 upsert한다.
- * - 자원의 요약·가격 요인·생산국·용도 비중은 자원이 초안일 때만 시드대로 바꾼다. 검수 완료된
- *   자원은 건드리지 않는다.
- * - 노출도 초안만 갱신한다. 시드에서 빠진 초안 노출은 지우고, 검수 완료 노출은 그대로 둔다.
- *
- * 원소 자원은 `seedElements`가 먼저 넣어 두어야 한다.
- */
-import { and, eq, notInArray, sql } from "drizzle-orm"
+// 산업·종목은 없을 때만 넣어 관리자가 고친 값을 지키고, 노출은 시드에 있는 초안만 쓴다(검수 완료와
+// 관리자가 더한 노출은 그대로 둔다).
+import { eq, sql } from "drizzle-orm"
 
 import type { Db } from "../index"
 import * as schema from "../schema"
@@ -55,7 +47,7 @@ export async function seedContent(
   contents: readonly ContentSeed[] = CONTENT
 ): Promise<ContentSeedResult> {
   return db.transaction(async (tx) => {
-    const industries = await tx
+    await tx
       .insert(schema.industries)
       .values(
         INDUSTRIES.map((i) => ({
@@ -64,34 +56,28 @@ export async function seedContent(
           description: "description" in i ? i.description : null,
         }))
       )
-      .onConflictDoUpdate({
-        target: schema.industries.slug,
-        set: {
-          nameKo: sql`excluded.name_ko`,
-          description: sql`excluded.description`,
-        },
-      })
-      .returning({ id: schema.industries.id, slug: schema.industries.slug })
+      .onConflictDoNothing({ target: schema.industries.slug })
+    const industries = await tx
+      .select({ id: schema.industries.id, slug: schema.industries.slug })
+      .from(schema.industries)
     const industryId = new Map(industries.map((i) => [i.slug, i.id]))
 
     const stockSeeds = collectStocks(contents)
-    const stocks = stockSeeds.length
-      ? await tx
-          .insert(schema.stocks)
-          .values(stockSeeds)
-          .onConflictDoUpdate({
-            target: [schema.stocks.market, schema.stocks.ticker],
-            set: {
-              name: sql`excluded.name`,
-              productType: sql`excluded.product_type`,
-            },
-          })
-          .returning({
-            id: schema.stocks.id,
-            market: schema.stocks.market,
-            ticker: schema.stocks.ticker,
-          })
-      : []
+    if (stockSeeds.length) {
+      await tx
+        .insert(schema.stocks)
+        .values(stockSeeds)
+        .onConflictDoNothing({
+          target: [schema.stocks.market, schema.stocks.ticker],
+        })
+    }
+    const stocks = await tx
+      .select({
+        id: schema.stocks.id,
+        market: schema.stocks.market,
+        ticker: schema.stocks.ticker,
+      })
+      .from(schema.stocks)
     const stockId = new Map(stocks.map((s) => [stockKey(s), s.id]))
 
     let skippedReviewed = 0
@@ -126,22 +112,6 @@ export async function seedContent(
       })
       exposureCount += rows.length
 
-      // 시드에서 빠진 초안 노출은 지운다. (자원, 종목, 관계 유형)이 키다.
-      const keep = rows.map((r) => `${r.stockId}:${r.relation}`)
-      await tx
-        .delete(schema.exposures)
-        .where(
-          and(
-            eq(schema.exposures.resourceId, resource.id),
-            eq(schema.exposures.reviewStatus, "draft"),
-            keep.length
-              ? notInArray(
-                  sql`${schema.exposures.stockId} || ':' || ${schema.exposures.relation}`,
-                  keep
-                )
-              : undefined
-          )
-        )
       if (rows.length) {
         await tx
           .insert(schema.exposures)
@@ -165,7 +135,7 @@ export async function seedContent(
     return {
       resources: contents.length,
       skippedReviewed,
-      stocks: stocks.length,
+      stocks: stockSeeds.length,
       exposures: exposureCount,
     }
   })

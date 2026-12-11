@@ -43,7 +43,6 @@ export const INDUSTRIES = [
   { slug: "steel", nameKo: "철강" },
   { slug: "fertilizer", nameKo: "비료" },
   { slug: "nuclear-power", nameKo: "원자력 발전" },
-  { slug: "other", nameKo: "기타" },
 ] as const satisfies readonly {
   slug: string
   nameKo: string

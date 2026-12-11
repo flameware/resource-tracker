@@ -31,7 +31,6 @@ export const nickel: ContentSeed = {
       alloys: 6,
       plating: 5,
       steel: 3,
-      other: 4,
     },
   },
   exposures: [

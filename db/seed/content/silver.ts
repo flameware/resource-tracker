@@ -30,7 +30,6 @@ export const silver: ContentSeed = {
       solar: 16.5,
       jewelry: 20.4,
       investment: 19.3,
-      other: 20.5,
     },
   },
   exposures: [

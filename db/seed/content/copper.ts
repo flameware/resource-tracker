@@ -31,7 +31,6 @@ export const copper: ContentSeed = {
       electrical: 18,
       transportation: 15,
       machinery: 11,
-      other: 9,
     },
   },
   exposures: [

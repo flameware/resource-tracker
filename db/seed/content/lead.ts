@@ -25,7 +25,7 @@ export const lead: ContentSeed = {
   },
   usage: {
     year: 2022,
-    shares: { batteries: 86, other: 14 },
+    shares: { batteries: 86 },
   },
   exposures: [
     {

@@ -25,7 +25,7 @@ export const zinc: ContentSeed = {
   },
   usage: {
     year: 2016,
-    shares: { plating: 60, "die-casting": 17, brass: 9, other: 14 },
+    shares: { plating: 60, "die-casting": 17, brass: 9 },
   },
   exposures: [
     {

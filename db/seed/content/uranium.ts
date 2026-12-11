@@ -26,7 +26,7 @@ export const uranium: ContentSeed = {
   },
   usage: {
     year: 2023,
-    shares: { "nuclear-power": 95, other: 5 },
+    shares: { "nuclear-power": 95 },
   },
   exposures: [
     {
