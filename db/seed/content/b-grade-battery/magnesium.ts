@@ -1,6 +1,6 @@
 import { STOCKS } from "../stocks"
 import type { ContentSeed } from "../types"
-import { BATTERY_STOCKS as B } from "./stocks"
+import { BATTERY_STOCKS as S } from "./stocks"
 
 export const magnesium: ContentSeed = {
   symbol: "Mg",
@@ -26,14 +26,14 @@ export const magnesium: ContentSeed = {
     ],
   },
   usage: {
-    year: 2025,
     // 세계 용도 비중은 무료 공개 표를 찾지 못해 USGS의 미국 1차 마그네슘 소비 비중을 쓴다.
     // 주조 69%를 다이캐스팅, 알루미늄 합금 15%를 합금, 철강 탈황 9%를 철강으로 둔다. 기타 7%는 뺀다.
+    year: 2025,
     shares: { "die-casting": 69, alloys: 15, steel: 9 },
   },
   exposures: [
     {
-      stock: B.hallaCast,
+      stock: S.hallaCast,
       relation: "consumer",
       intensity: "medium",
       rationale:

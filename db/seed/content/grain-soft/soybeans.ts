@@ -24,9 +24,9 @@ export const soybeans: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // 세계 국내 소비 412,120천 t 중 착유 359,256, 사료·감모 28,267, 식용 24,597.
     // 소수점 한 자리로 반올림하면 합이 100을 넘어 정수로 적는다.
+    year: 2024,
     shares: { "oilseed-crushing": 87, feed: 7, food: 6 },
   },
   exposures: [

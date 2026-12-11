@@ -25,8 +25,8 @@ export const cocoa: ContentSeed = {
     ],
   },
   usage: {
-    year: 2023,
     // ICCO는 소비를 분쇄량으로 집계한다. 분쇄한 코코아 매스·버터·파우더는 대부분 초콜릿·식품 원료다.
+    year: 2023,
     shares: { food: 100 },
   },
   exposures: [

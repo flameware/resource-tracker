@@ -24,8 +24,8 @@ export const cotton: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // USDA의 소비(Domestic Use)는 방적 공장 소비(mill use)다.
+    year: 2024,
     shares: { textiles: 100 },
   },
   exposures: [

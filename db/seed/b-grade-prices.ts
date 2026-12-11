@@ -16,7 +16,8 @@ export type AnnualPriceSeed = {
   url: string
   usgsRow: string
   annual: Record<number, number>
-  // 갈륨·프라세오디뮴은 MCS 2020–2025 어느 판에도 같은 가격 행이 없어 2020년 이전 값이 없다.
+  // 갈륨·프라세오디뮴은 없다. MCS 2020–2025의 갈륨 수입 단가는 고순도·저순도 두 행으로만 나뉘어 이 행과
+  // 기준이 다르고, 희토류 가격 표에는 프라세오디뮴 산화물 행이 없다.
   mcs2025?: { url: string; annual: Record<number, number> }
 }
 
@@ -43,8 +44,6 @@ export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
     url: chapter("gallium"),
     usgsRow: "Price, average unit value of imports, dollars per kilogram",
     annual: { 2021: 277, 2022: 432, 2023: 365, 2024: 439, 2025: 580 },
-    // MCS 2020–2025는 수입 단가를 고순도(99.999%·99.99999%)와 저순도(99.99%) 두 행으로만 적어
-    // 갈륨 금속 전체 수입 평균(HTS 8112.92.1000)인 이 행과 기준이 달라 넣지 않는다.
   },
   {
     symbol: "Li",
@@ -139,7 +138,6 @@ export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
     usgsRow:
       "Price, average, dollars per kilogram: Praseodymium oxide, 99.99% minimum",
     annual: { 2021: 93, 2022: 128, 2023: 76, 2024: 56, 2025: 74 },
-    // MCS 2020–2025 희토류 가격 표에는 프라세오디뮴 산화물 행이 없다.
   },
   {
     symbol: "Nd",

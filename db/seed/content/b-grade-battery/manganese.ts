@@ -1,6 +1,6 @@
 import { STOCKS } from "../stocks"
 import type { ContentSeed } from "../types"
-import { BATTERY_STOCKS as B } from "./stocks"
+import { BATTERY_STOCKS as S } from "./stocks"
 
 export const manganese: ContentSeed = {
   symbol: "Mn",
@@ -26,8 +26,8 @@ export const manganese: ContentSeed = {
     ],
   },
   usage: {
-    year: 2023,
     // USGS 연감은 '철강 90% 넘게, 배터리 5% 가까이, 비철 합금 3% 가까이'로 적는다. 그 하한값을 넣는다.
+    year: 2023,
     shares: { steel: 90, batteries: 5, alloys: 3 },
   },
   exposures: [
@@ -46,7 +46,7 @@ export const manganese: ContentSeed = {
         "고로·전기로 제강에 망간 합금철을 쓴다. 원가의 중심은 철광석·석탄·철스크랩이다",
     },
     {
-      stock: B.nucor,
+      stock: S.nucor,
       relation: "consumer",
       intensity: "low",
       rationale:

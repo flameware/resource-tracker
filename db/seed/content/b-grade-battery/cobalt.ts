@@ -1,6 +1,6 @@
 import { STOCKS } from "../stocks"
 import type { ContentSeed } from "../types"
-import { BATTERY_STOCKS as B } from "./stocks"
+import { BATTERY_STOCKS as S } from "./stocks"
 
 export const cobalt: ContentSeed = {
   symbol: "Co",
@@ -26,9 +26,9 @@ export const cobalt: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // Cobalt Institute 수요 비중: 전기차 43%+휴대기기 30%를 배터리로, 초합금 8%를 합금으로,
     // 초경합금 공구 4%를 기계로, 세라믹·안료 3%+촉매 3%를 화학으로 묶었다. 기타 9%는 뺀다.
+    year: 2024,
     shares: {
       batteries: 73,
       alloys: 8,
@@ -45,7 +45,7 @@ export const cobalt: ContentSeed = {
         "캐나다 니켈 광산에서 부산물로 코발트를 생산한다. 매출의 중심은 철광석이다",
     },
     {
-      stock: B.cosmoChemical,
+      stock: S.cosmoChemical,
       relation: "producer",
       intensity: "medium",
       rationale:
@@ -59,14 +59,14 @@ export const cobalt: ContentSeed = {
         "NCA·NCM 양극재에 코발트를 쓴다. 판매가가 메탈 가격에 연동돼 시차를 두고 실적에 반영된다",
     },
     {
-      stock: B.lgEnergySolution,
+      stock: S.lgEnergySolution,
       relation: "consumer",
       intensity: "low",
       rationale:
         "삼원계 배터리를 만든다. 코발트는 양극재를 거쳐 들어오고 판매가 연동으로 일부 전가된다",
     },
     {
-      stock: B.ati,
+      stock: S.ati,
       relation: "consumer",
       intensity: "low",
       rationale:

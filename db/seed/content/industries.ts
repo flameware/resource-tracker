@@ -45,6 +45,7 @@ export const INDUSTRIES = [
   { slug: "steel", nameKo: "철강" },
   { slug: "fertilizer", nameKo: "비료" },
   { slug: "nuclear-power", nameKo: "원자력 발전" },
+  { slug: "ceramics-glass", nameKo: "세라믹·유리" },
   ...ENERGY_INDUSTRIES,
   ...GRAIN_SOFT_INDUSTRIES,
   ...BATTERY_LIGHT_METALS_INDUSTRIES,

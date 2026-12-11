@@ -25,8 +25,8 @@ export const rice: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // 세계 소비 540.0백만 t 중 식용 434.5. 나머지(사료·종자·가공·감모)는 FAO가 나눠 내지 않는다.
+    year: 2024,
     shares: { food: 80.5 },
   },
   exposures: [

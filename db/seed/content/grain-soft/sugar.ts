@@ -25,8 +25,8 @@ export const sugar: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // 세계 소비 175,659천 t 중 식용(Human Dom. Consumption) 175,107, 기타 552.
+    year: 2024,
     shares: { food: 99.7 },
   },
   exposures: [

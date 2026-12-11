@@ -1,19 +1,8 @@
-import type { StockSeed } from "../types"
+import { kr, us } from "../stock-seed"
 
 // 곡물·소프트(#36) 노출에 쓰는 종목. 다른 자원 그룹과 파일을 나눠 동시 작업 충돌을 줄인다.
 // 상장 확인(2026-12-11): KR은 네이버증권, US는 Yahoo Finance 시세로 확인했다.
 // 이름은 각 시세 화면의 정식 이름을 따른다.
-const kr = (
-  ticker: string,
-  name: string,
-  productType: StockSeed["productType"] = "stock"
-) => ({ market: "KR", ticker, name, productType }) as const satisfies StockSeed
-const us = (
-  ticker: string,
-  name: string,
-  productType: StockSeed["productType"] = "stock"
-) => ({ market: "US", ticker, name, productType }) as const satisfies StockSeed
-
 export const GRAIN_SOFT_STOCKS = {
   kodexThreeAgri: kr("271060", "KODEX 3대농산물선물(H)", "etf"),
   miraeCornEtn: kr("520110", "미래에셋 옥수수 선물 ETN", "etn"),
