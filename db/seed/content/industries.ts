@@ -1,4 +1,5 @@
 import { ENERGY_INDUSTRIES } from "./industries-energy"
+import { GRAIN_SOFT_INDUSTRIES } from "./industries-grain-soft"
 
 export const INDUSTRIES = [
   { slug: "construction", nameKo: "건설" },
@@ -42,6 +43,7 @@ export const INDUSTRIES = [
   { slug: "fertilizer", nameKo: "비료" },
   { slug: "nuclear-power", nameKo: "원자력 발전" },
   ...ENERGY_INDUSTRIES,
+  ...GRAIN_SOFT_INDUSTRIES,
 ] as const satisfies readonly {
   slug: string
   nameKo: string
