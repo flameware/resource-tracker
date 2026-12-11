@@ -8,6 +8,7 @@ import { formatMonth, priceSourceCredit } from "@/lib/prices/format"
 import { Empty, Section } from "./detail-section"
 import { PriceSection } from "./price-section"
 import { WatchToggle } from "./resource-admin"
+import { ResourceNotes } from "./resource-notes"
 import { IndustrySection, StockSection, StudySection } from "./resource-study"
 
 const GRADE_NOTE = {
@@ -114,6 +115,7 @@ export function ResourceDetailView({
       <StudySection resource={resource} />
       <IndustrySection resource={resource} />
       <StockSection resource={resource} />
+      <ResourceNotes />
 
       <footer className="border-t pt-4 text-xs text-muted-foreground">
         {prices && latest ? (

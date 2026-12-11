@@ -84,10 +84,10 @@ describe("상세 경로", () => {
   it("자원은 /resources/<slug>, 종목은 /stocks/<market>/<ticker>다", () => {
     expect(resourceHref({ slug: "copper" })).toBe("/resources/copper")
     expect(stockHref({ market: "KR", ticker: "005930" })).toBe(
-      "/stocks/KR/005930"
+      "/stocks/kr/005930"
     )
     expect(stockHref({ market: "US", ticker: "BRK.B" })).toBe(
-      "/stocks/US/BRK.B"
+      "/stocks/us/BRK.B"
     )
   })
 })
