@@ -8,7 +8,7 @@ import { createTestDb, type TestDb } from "../test-db"
 import { seedBGradePrices } from "./seed-b-grade-prices"
 import { seedElements } from "./seed-elements"
 
-const B_GRADE = ["Dy", "Ga", "Mg", "Nd", "Pr", "Rh", "Tb", "W"]
+const B_GRADE = ["Dy", "Mg", "Nd", "Pr", "Rh", "Tb", "W"]
 
 async function resourceId(db: TestDb, symbol: string): Promise<number> {
   const [row] = await db
@@ -40,7 +40,7 @@ describe("seedBGradePrices", () => {
     await seedElements(db)
   })
 
-  it("B등급 자원 8개 모두에 확정된 수동 가격이 생긴다", async () => {
+  it("B등급 자원 7개 모두에 확정된 수동 가격이 생긴다", async () => {
     await seedBGradePrices(db)
 
     const rows = await db
@@ -61,17 +61,19 @@ describe("seedBGradePrices", () => {
   it("연평균을 그해 12월 값으로 넣고 출처에 연평균과 자료 이름·연도를 적는다", async () => {
     await seedBGradePrices(db)
 
-    const gallium = await getPriceHistory("gallium", db)
-    // USGS 갈륨 장: 갈륨 금속 수입 단가 연평균, 달러/kg(MCS 2026)
-    expect(gallium?.points).toEqual([
-      { month: "2021-12-01", value: 277 },
-      { month: "2022-12-01", value: 432 },
-      { month: "2023-12-01", value: 365 },
-      { month: "2024-12-01", value: 439 },
-      { month: "2025-12-01", value: 580 },
+    const praseodymium = await getPriceHistory("praseodymium", db)
+    // USGS 희토류 장: 산화프라세오디뮴 99.99% 연평균, 달러/kg(MCS 2026)
+    expect(praseodymium?.points).toEqual([
+      { month: "2021-12-01", value: 93 },
+      { month: "2022-12-01", value: 128 },
+      { month: "2023-12-01", value: 76 },
+      { month: "2024-12-01", value: 56 },
+      { month: "2025-12-01", value: 74 },
     ])
-    expect(gallium?.source).toContain("USGS Mineral Commodity Summaries 2026")
-    expect(gallium?.source).toContain("연평균")
+    expect(praseodymium?.source).toContain(
+      "USGS Mineral Commodity Summaries 2026"
+    )
+    expect(praseodymium?.source).toContain("연평균")
   })
 
   it("2020년 연평균은 MCS 2025에서 가져와 그 판을 출처로 적는다", async () => {
@@ -94,14 +96,12 @@ describe("seedBGradePrices", () => {
     })
   })
 
-  it("갈륨·프라세오디뮴은 옛 판에 같은 가격 행이 없어 2021년부터만 있다", async () => {
+  it("프라세오디뮴은 옛 판에 같은 가격 행이 없어 2021년부터만 있다", async () => {
     await seedBGradePrices(db)
 
-    for (const slug of ["gallium", "praseodymium"]) {
-      const history = await getPriceHistory(slug, db)
-      expect(history?.points[0]?.month).toBe("2021-12-01")
-      expect(history?.points).toHaveLength(5)
-    }
+    const history = await getPriceHistory("praseodymium", db)
+    expect(history?.points[0]?.month).toBe("2021-12-01")
+    expect(history?.points).toHaveLength(5)
   })
 
   it("두 번 돌려도 결과가 같다", async () => {
@@ -138,7 +138,7 @@ describe("seedBGradePrices", () => {
     expect(row).toEqual({ value: 3.21, source: "직접 확인" })
   })
 
-  it.each(["Co", "Li", "Mn", "Si"])(
+  it.each(["Co", "Li", "Mn", "Si", "Ga"])(
     "A등급으로 옮긴 %s에 남은 USGS 연평균 행은 지우고, 관리 화면에서 넣은 값은 둔다",
     async (symbol) => {
       const id = await resourceId(db, symbol)
