@@ -17,6 +17,14 @@ export type FetchLogEntry<R extends FetchRun = FetchRun> = R & {
   outcome: schema.FetchOutcome
 }
 
+// 과거 적재는 이 에러면 그 출처만 건너뛰고 다른 출처를 계속한다.
+export class SourceKeyMissingError extends Error {
+  override name = "SourceKeyMissingError"
+  constructor(envName: string, skipped: string) {
+    super(`${envName} is not set; ${skipped} skipped`)
+  }
+}
+
 export function messageOf(error: unknown): string {
   if (!(error instanceof Error)) return String(error)
   const cause = (error as { cause?: unknown }).cause

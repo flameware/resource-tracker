@@ -52,12 +52,36 @@ type Stored = {
   inputMethod: schema.InputMethod
 }
 
-/** 출처 값을 자원의 price_divisor로 나눠 거래 단위 가격으로 바꾼다. 계수가 없으면 그대로다. */
-export function inTradeUnit(
-  value: number | null,
+export type LinkedResource = {
+  id: number
+  series: string
   divisor: number | null
-): number | null {
-  return value === null || divisor === null ? value : value / divisor
+}
+
+export async function linkedResources(
+  source: schema.PriceSource,
+  db: Db
+): Promise<LinkedResource[]> {
+  const rows = await db
+    .select({
+      id: schema.resources.id,
+      series: schema.resources.priceSeries,
+      divisor: schema.resources.priceDivisor,
+    })
+    .from(schema.resources)
+    .where(eq(schema.resources.priceSource, source))
+  return rows.map((r) => ({ ...r, series: r.series! }))
+}
+
+export function observationsOf(
+  { id, divisor }: LinkedResource,
+  values: readonly MonthlyValue[]
+): PriceObservation[] {
+  return values.map(({ month, value }) => ({
+    resourceId: id,
+    month,
+    value: value === null || divisor === null ? value : value / divisor,
+  }))
 }
 
 export function isLargeMove(previous: number, value: number): boolean {

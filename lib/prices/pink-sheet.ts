@@ -4,6 +4,8 @@
  */
 import { readSheet, SheetNotFoundError } from "read-excel-file/node"
 
+import { downloadIfModified, get, type DownloadedFile } from "./download"
+import { parseSheetMonth } from "./months"
 import type { MonthlyValue } from "./observations"
 
 export const PINK_SHEET_PAGE_URL =
@@ -39,30 +41,11 @@ export function findMonthlyFileUrl(html: string): string {
   return urls[0]!
 }
 
-export type PinkSheetFile = {
-  url: string
-  /** 파일 응답의 Last-Modified. 헤더가 없거나 읽을 수 없으면 null. */
-  lastModified: Date | null
-  data: Uint8Array
-}
+export type PinkSheetFile = DownloadedFile & { url: string }
 
-async function get(
-  fetchImpl: typeof fetch,
-  url: string,
-  headers?: HeadersInit
-): Promise<Response> {
-  const response = await fetchImpl(url, { redirect: "follow", headers })
-  if (response.status === 304) return response
-  if (!response.ok) {
-    throw new PinkSheetError(`GET ${url} returned ${response.status}`)
-  }
-  return response
-}
+const pinkSheetError = (message: string) => new PinkSheetError(message)
 
-/**
- * `since`를 주면 조건부 GET을 보내고, 파일이 그 뒤로 바뀌지 않았으면(304) 내려받지 않고 null이다.
- * 주소는 해마다 바뀌므로 페이지는 매번 읽는다. 주소가 바뀐 새 파일은 Last-Modified도 새로우므로 200이다.
- */
+/** 주소는 해마다 바뀌므로 페이지는 매번 읽는다. 주소가 바뀐 새 파일은 Last-Modified도 새로우므로 200이다. */
 export function downloadPinkSheet(
   fetchImpl?: typeof fetch
 ): Promise<PinkSheetFile>
@@ -74,24 +57,14 @@ export async function downloadPinkSheet(
   fetchImpl: typeof fetch = fetch,
   since: Date | null = null
 ): Promise<PinkSheetFile | null> {
-  const page = await get(fetchImpl, PINK_SHEET_PAGE_URL)
+  const page = await get(fetchImpl, PINK_SHEET_PAGE_URL, {
+    error: pinkSheetError,
+  })
   const url = findMonthlyFileUrl(await page.text())
-  const file = await get(
-    fetchImpl,
-    url,
-    since ? { "if-modified-since": since.toUTCString() } : undefined
-  )
-  if (file.status === 304) return null
-  const header = file.headers.get("last-modified")
-  const lastModified = header ? new Date(header) : null
-  return {
-    url,
-    lastModified:
-      lastModified && !Number.isNaN(lastModified.getTime())
-        ? lastModified
-        : null,
-    data: new Uint8Array(await file.arrayBuffer()),
-  }
+  const file = await downloadIfModified(fetchImpl, url, since, {
+    error: pinkSheetError,
+  })
+  return file && { ...file, url }
 }
 
 const MONTHS = [
@@ -121,16 +94,6 @@ function parseUpdatedOn(cell: unknown): string {
     )
   }
   return `${match[3]}-${pad(month)}-${pad(Number(match[2]))}`
-}
-
-function parseMonth(cell: unknown, excelRow: number): string {
-  const match = typeof cell === "string" ? /^(\d{4})M(\d{2})$/.exec(cell) : null
-  if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) {
-    throw new PinkSheetError(
-      `row ${excelRow}: month is not YYYYMmm: ${JSON.stringify(cell)}`
-    )
-  }
-  return `${match[1]}-${match[2]}-01`
 }
 
 function pad(n: number): string {
@@ -169,7 +132,12 @@ export async function parsePinkSheet(
   for (let r = FIRST_DATA_ROW; r < rows.length; r++) {
     const row = rows[r]!
     if (row.every((cell) => cell === null || cell === "")) continue
-    const month = parseMonth(row[0], r + 1)
+    const month = parseSheetMonth(row[0])
+    if (!month) {
+      throw new PinkSheetError(
+        `row ${r + 1}: month is not YYYYMmm: ${JSON.stringify(row[0])}`
+      )
+    }
     for (const { name, index } of columns) {
       const cell = row[index]
       series.get(name)!.push({

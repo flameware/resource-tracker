@@ -12,12 +12,13 @@
  * - 한 출처의 실패는 `failed`로 남기고 다음 출처로 넘어간다.
  * - 값이 바뀌면 홈과 그 자원의 상세 페이지(비원소면 비원소 탭도)만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
  *   던지므로 호출자가 넘긴다.
- * - 함수 제한 60초(ADR 0001) 안에 끝나도록 출처마다 네트워크 시간에 상한을 둔다.
+ * - 함수 제한 60초(ADR 0001) 안에 끝나도록 수집 전체와 출처마다 시간 상한을 둔다. 출처는 차례로 돌므로
+ *   앞 출처가 빨리 끝나면 뒤 출처가 남은 시간을 쓰고, 전체 상한을 다 쓰면 남은 출처는 부르지 않는다.
  */
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
-import { addMonths, previousMonthKst } from "@/lib/prices/customs-kr"
-import { downloadImf } from "@/lib/prices/imf"
+import { addMonths, previousMonthKst } from "@/lib/prices/months"
+import { downloadImf, IMF_FILE_URL } from "@/lib/prices/imf"
 import { downloadPinkSheet } from "@/lib/prices/pink-sheet"
 
 import { pricePaths } from "../admin/mutation-result"
@@ -35,8 +36,17 @@ import { importFred } from "./fred"
 import { importImf } from "./imf"
 import { importPinkSheet } from "./pink-sheet"
 
-// 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 네 출처 합이 60초 안이다.
-const SOURCE_TIMEOUT_MS = 12_000
+// 전체 상한은 60초에서 마지막 출처의 파싱·적재와 재생성 몫을 뺀 값이다. 출처 상한은 그 출처의 요청 전부
+// (Pink Sheet 페이지+파일, FRED 시리즈마다 2번, 관세청 HS 코드마다 1번씩 차례로)에 쓰는 시간이다.
+const DEFAULT_TIMEOUTS: CollectTimeouts = {
+  totalMs: 48_000,
+  perSourceMs: {
+    pink_sheet: 15_000,
+    fred: 10_000,
+    imf: 15_000,
+    customs_kr: 20_000,
+  },
+}
 // 관세청은 매번 전월까지 이만큼을 다시 받는다(한 요청의 최대 기간).
 const CUSTOMS_KR_RECENT_MONTHS = 12
 
@@ -47,6 +57,12 @@ export type CollectOptions = {
   fetch?: typeof fetch
   /** 관세청 조회 기간의 기준 시각. 기본은 지금이다. */
   now?: Date
+  timeouts?: CollectTimeouts
+}
+
+export type CollectTimeouts = {
+  totalMs: number
+  perSourceMs: Record<schema.PriceSource, number>
 }
 
 export type SourceReport = PriceCounts & {
@@ -88,12 +104,24 @@ export async function collectPrices(
     ],
   ]
 
+  const { totalMs, perSourceMs } = options.timeouts ?? DEFAULT_TIMEOUTS
+  const end = Date.now() + totalMs
   const sources: SourceReport[] = []
   const changed = new Set<number>()
   for (const [source, collect] of collectors) {
-    const fetchImpl = withDeadline(options.fetch ?? fetch, SOURCE_TIMEOUT_MS)
     try {
-      const entry = await withFetchLog(source, () => collect(fetchImpl), db)
+      const entry = await withFetchLog(
+        source,
+        () => {
+          const left = end - Date.now()
+          if (left <= 0) {
+            throw new Error(`time budget exhausted before ${source}`)
+          }
+          const ms = Math.min(perSourceMs[source], left)
+          return collect(withDeadline(options.fetch ?? fetch, ms))
+        },
+        db
+      )
       for (const id of entry.result.changedResourceIds) changed.add(id)
       const { inserted, revised, held } = entry.result
       sources.push({
@@ -171,10 +199,9 @@ async function collectImf(fetchImpl: typeof fetch, db: Db): Promise<SourceRun> {
     { updatedOn: file.updatedOn, holdLargeMoves: true, unlessUpdatedOn: last },
     db
   )
-  return { ...run, message: run.message ?? file.url }
+  return { ...run, message: run.message ?? IMF_FILE_URL }
 }
 
-/** 한국 시간 기준 전월까지의 최근 12개월. */
 function recentMonths(now: Date) {
   const to = previousMonthKst(now)
   return { from: addMonths(to, 1 - CUSTOMS_KR_RECENT_MONTHS), to }
@@ -208,10 +235,7 @@ function unchanged(sourceUpdatedOn: string | null, message: string): SourceRun {
   }
 }
 
-/**
- * 출처 갱신일 그날 UTC 끝. Pink Sheet는 시트 갱신일(워싱턴 기준 날짜)이고 IMF는 Last-Modified의 UTC 날짜다. 같은 날 올린 파일은 304가 되고, 날짜가 바뀌어
- * 늦게 올라온 파일은 받은 뒤 시트 갱신일로 다시 거른다.
- */
+// 같은 날 올린 파일은 304가 되고, 날짜가 바뀌어 늦게 올라온 파일은 받은 뒤 갱신일로 다시 거른다.
 function endOfDay(date: string): Date {
   return new Date(`${date}T23:59:59Z`)
 }

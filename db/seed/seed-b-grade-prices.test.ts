@@ -5,7 +5,10 @@ import { saveManualPrice } from "../admin/prices"
 import { getPriceHistory } from "../queries/prices"
 import * as schema from "../schema"
 import { createTestDb, type TestDb } from "../test-db"
-import { seedBGradePrices } from "./seed-b-grade-prices"
+import {
+  leftoverAnnualPriceResources,
+  seedBGradePrices,
+} from "./seed-b-grade-prices"
 import { seedElements } from "./seed-elements"
 
 const B_GRADE = ["Dy", "Tb"]
@@ -163,4 +166,40 @@ describe("seedBGradePrices", () => {
       expect(left).toEqual([{ month: "2023-06-01", source: "직접 확인" }])
     }
   )
+
+  it("자동 수집 자원에 남은 USGS 연평균 행을 찾고, 시드를 돌린 뒤에는 없다", async () => {
+    const co = await resourceId(db, "Co")
+    await db.insert(schema.prices).values({
+      resourceId: co,
+      month: "2024-12-01",
+      value: 20,
+      source: "USGS Mineral Commodity Summaries 2026, 연평균",
+      inputMethod: "manual",
+      status: "confirmed",
+    })
+    await saveManualPrice(
+      {
+        resourceId: await resourceId(db, "Dy"),
+        month: "2024-12-01",
+        value: 3.21,
+        source: "직접 확인",
+      },
+      db
+    )
+    await seedBGradePrices(db)
+    await db.insert(schema.prices).values({
+      resourceId: co,
+      month: "2023-12-01",
+      value: 20,
+      source: "USGS Mineral Commodity Summaries 2026, 연평균",
+      inputMethod: "manual",
+      status: "confirmed",
+    })
+
+    expect(await leftoverAnnualPriceResources(db)).toEqual(["Co"])
+
+    await seedBGradePrices(db)
+
+    expect(await leftoverAnnualPriceResources(db)).toEqual([])
+  })
 })

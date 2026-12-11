@@ -3,11 +3,11 @@
  *
  * - 국가 코드(`cntyCd`) 없이 부르면 모든 나라의 행이 한 번에 온다. 달마다 나라를 합쳐
  *   Σ수입금액(USD, CIF) ÷ Σ수입량(kg)을 낸다.
- * - 수입량 합이 시리즈별 기준선 미만인 달은 소량 샘플 단가라 값을 내지 않는다.
  * - 한 요청의 조회 기간은 1년 이내다.
  * - 서비스 키는 공공데이터포털이 준 Encoding 키를 그대로 주소에 붙인다(다시 인코딩하면 30 오류). 키가 주소에
  *   실리므로 에러 메시지에는 주소를 넣지 않는다.
  */
+import { splitRange, type MonthRange } from "./months"
 import type { MonthlyValue } from "./observations"
 
 export const CUSTOMS_KR_API =
@@ -43,62 +43,36 @@ export class CustomsKrError extends Error {
   override name = "CustomsKrError"
 }
 
-/** `YYYY-MM` 두 끝을 포함하는 기간. */
-export type MonthRange = { from: string; to: string }
-
 type MonthlyImport = { month: string; usd: number; kg: number }
 
-const WINDOW_MONTHS = 12
+const MAX_REQUEST_MONTHS = 12
 
-/** `YYYY-MM`에 달 수를 더한다. */
-export function addMonths(yearMonth: string, months: number): string {
-  const [year, month] = yearMonth.split("-").map(Number)
-  const index = year! * 12 + (month! - 1) + months
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
-}
-
-/** 한국 시간 기준 전월(`YYYY-MM`). 매월 15일쯤 전월까지 반영되고, 반영 전이면 그 달이 빠질 뿐이다. */
-export function previousMonthKst(now: Date): string {
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
-  return addMonths(kst.toISOString().slice(0, 7), -1)
-}
-
-/** 한 요청의 조회 기간이 1년 이내가 되도록 나눈다. */
-function windows({ from, to }: MonthRange): MonthRange[] {
-  const result: MonthRange[] = []
-  for (let start = from; start <= to; start = addMonths(start, WINDOW_MONTHS)) {
-    const end = addMonths(start, WINDOW_MONTHS - 1)
-    result.push({ from: start, to: end < to ? end : to })
-  }
-  return result
-}
-
-function text(xml: string, tag: string): string | undefined {
+function tagValue(xml: string, tag: string): string | undefined {
   return new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml)?.[1]
 }
 
 function parseImports(xml: string): MonthlyImport[] {
   // 키 오류 등은 게이트웨이가 다른 모양(OpenAPI_ServiceResponse)으로 준다.
-  const gatewayError = text(xml, "errMsg")
+  const gatewayError = tagValue(xml, "errMsg")
   if (gatewayError) {
     throw new CustomsKrError(
-      `customs API gateway error ${text(xml, "returnReasonCode")}: ${gatewayError}`
+      `customs API gateway error ${tagValue(xml, "returnReasonCode")}: ${gatewayError}`
     )
   }
-  const code = text(xml, "resultCode")
+  const code = tagValue(xml, "resultCode")
   if (code !== "00") {
     throw new CustomsKrError(
-      `customs API result ${code ?? "missing"}: ${text(xml, "resultMsg") ?? "no message"}`
+      `customs API result ${code ?? "missing"}: ${tagValue(xml, "resultMsg") ?? "no message"}`
     )
   }
 
   const items = xml.match(/<item>[\s\S]*?<\/item>/g) ?? []
   const imports: MonthlyImport[] = []
   for (const item of items) {
-    const year = text(item, "year")
+    const year = tagValue(item, "year")
     if (year === "총계") continue
-    const usd = Number(text(item, "impDlr"))
-    const kg = Number(text(item, "impWgt"))
+    const usd = Number(tagValue(item, "impDlr"))
+    const kg = Number(tagValue(item, "impWgt"))
     if (!year || !/^\d{4}\.\d{2}$/.test(year)) {
       throw new CustomsKrError(`item year is not YYYY.MM: ${year}`)
     }
@@ -126,7 +100,7 @@ async function fetchImports(
   )
   const body = await response.text()
   if (!response.ok) {
-    const reason = text(body, "errMsg") ?? "no error message"
+    const reason = tagValue(body, "errMsg") ?? "no error message"
     throw new CustomsKrError(
       `customs API ${hsCode} returned ${response.status}: ${reason}`
     )
@@ -134,36 +108,45 @@ async function fetchImports(
   return parseImports(body)
 }
 
+export type ImportUnitValues = {
+  /** 오래된 달부터의 월 수입 단가(USD/kg). 수입이 없거나 기준선 미만인 달은 빠진다. */
+  values: MonthlyValue[]
+  /** 수입은 있었지만 수입량 합이 기준선 미만이라 값을 내지 않은 달(`YYYY-MM-01`). */
+  belowBaseline: string[]
+}
+
 function unitValues(
   imports: readonly MonthlyImport[],
   minMonthlyKg: number
-): MonthlyValue[] {
+): ImportUnitValues {
   const byMonth = new Map<string, { usd: number; kg: number }>()
   for (const { month, usd, kg } of imports) {
     const sum = byMonth.get(month) ?? { usd: 0, kg: 0 }
     byMonth.set(month, { usd: sum.usd + usd, kg: sum.kg + kg })
   }
-  return [...byMonth.keys()].sort().flatMap((month) => {
+  const result: ImportUnitValues = { values: [], belowBaseline: [] }
+  for (const month of [...byMonth.keys()].sort()) {
     const { usd, kg } = byMonth.get(month)!
-    return kg >= minMonthlyKg ? [{ month, value: usd / kg }] : []
-  })
+    if (kg >= minMonthlyKg) result.values.push({ month, value: usd / kg })
+    else result.belowBaseline.push(month)
+  }
+  return result
 }
 
-/** 오래된 달부터의 월 수입 단가(USD/kg). 기준선 미만이거나 수입이 없는 달은 빠진다. */
 export async function fetchImportUnitValues(
   hsCode: string,
   range: MonthRange,
   apiKey: string,
   fetchImpl: typeof fetch = fetch
-): Promise<MonthlyValue[]> {
+): Promise<ImportUnitValues> {
   const minMonthlyKg = MIN_MONTHLY_IMPORT_KG[hsCode]
   if (minMonthlyKg === undefined) {
     throw new CustomsKrError(`no monthly import baseline for HS ${hsCode}`)
   }
   // 동시에 부르면 게이트웨이가 429로 막는다. 한 번에 하나씩 부른다.
   const imports: MonthlyImport[] = []
-  for (const window of windows(range)) {
-    imports.push(...(await fetchImports(hsCode, window, apiKey, fetchImpl)))
+  for (const request of splitRange(range, MAX_REQUEST_MONTHS)) {
+    imports.push(...(await fetchImports(hsCode, request, apiKey, fetchImpl)))
   }
   return unitValues(imports, minMonthlyKg)
 }

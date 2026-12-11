@@ -1,14 +1,8 @@
 import { lastSuccessBySource, listFetchLogs } from "@/db/admin/fetch-logs"
-import type { FetchOutcome, PriceSource } from "@/db/schema"
+import type { FetchOutcome } from "@/db/schema"
 import { formatKst } from "@/lib/admin/format"
 import { requireAdmin } from "@/lib/auth/guard"
-
-const SOURCE_LABELS: Record<PriceSource, string> = {
-  pink_sheet: "Pink Sheet",
-  fred: "FRED",
-  imf: "IMF",
-  customs_kr: "관세청",
-}
+import { sourceLabel } from "@/lib/prices/format"
 
 const OUTCOME_LABELS: Record<FetchOutcome, string> = {
   updated: "반영",
@@ -33,7 +27,7 @@ export default async function AdminFetchLogsPage() {
           {successes.map(({ source, ranAt }) => (
             <div key={source} className="rounded-2xl border px-4 py-3">
               <dt className="text-sm text-muted-foreground">
-                {SOURCE_LABELS[source]} 마지막 성공
+                {sourceLabel(source)} 마지막 성공
               </dt>
               <dd className="font-medium tabular-nums">
                 {ranAt ? formatKst(ranAt) : "없음"}
@@ -73,7 +67,7 @@ export default async function AdminFetchLogsPage() {
                       {formatKst(log.ranAt)}
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">
-                      {SOURCE_LABELS[log.source]}
+                      {sourceLabel(log.source)}
                     </td>
                     <td
                       className={
