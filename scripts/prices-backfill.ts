@@ -1,10 +1,13 @@
 /**
- * Pink Sheet 월별 과거 데이터 전체(1960년~)와 FRED 시리즈 전체(우라늄 1992년~)를 `DATABASE_URL`에
- * 적재한다. 여러 번 돌려도 결과가 같다. `FRED_API_KEY`가 없으면 FRED만 건너뛰고 로그에 이유를 남긴다.
+ * Pink Sheet 월별 과거 데이터 전체(1960년~), FRED 시리즈 전체(우라늄 1992년~), IMF 국제 원자재 가격
+ * 전체(코발트 1981년~), 관세청 수입 단가(갈륨 등 2017년~전월)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
+ * `FRED_API_KEY`나 `DATA_GO_KR_SERVICE_KEY`가 없으면 그 출처만 건너뛰고 로그에 이유를 남긴다.
  *
  *   npm run prices:backfill
  *
  * 과거 적재는 50% 규칙을 끈다 — 값이 빈 달만 보류한다(#15). 실행 결과는 `fetch_logs`에 남는다.
+ * 자동 수집으로 옮긴 자원에 USGS 연평균 수동 행이 남아 있으면 그 해 12월을 덮어쓰지 못하므로, 그때는 적재하지 않고
+ * `npm run db:seed:b-prices`를 먼저 돌리라고 알린다.
  * `.env.local`을 읽되, 이미 설정된 환경변수가 우선한다.
  */
 import { existsSync } from "node:fs"
@@ -15,11 +18,24 @@ import { Pool } from "pg"
 
 import { pgConnection } from "../db/connection"
 import type { Db } from "../db/index"
-import { messageOf, withFetchLog, type FetchRun } from "../db/prices/fetch-log"
-import { FredKeyMissingError, importFred } from "../db/prices/fred"
+import { importCustomsKr } from "../db/prices/customs-kr"
+import {
+  messageOf,
+  SourceKeyMissingError,
+  withFetchLog,
+  type FetchRun,
+} from "../db/prices/fetch-log"
+import { importFred } from "../db/prices/fred"
+import { importImf } from "../db/prices/imf"
 import { importPinkSheet } from "../db/prices/pink-sheet"
 import * as schema from "../db/schema"
+import { leftoverAnnualPriceResources } from "../db/seed/seed-b-grade-prices"
+import { downloadImf, IMF_FILE_URL } from "../lib/prices/imf"
+import { previousMonthKst } from "../lib/prices/months"
 import { downloadPinkSheet } from "../lib/prices/pink-sheet"
+
+// 2017년부터 시리즈마다 기준선을 넘는 달이 꾸준히 있다.
+const CUSTOMS_KR_FROM = "2017-01"
 
 async function main() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local")
@@ -29,6 +45,12 @@ async function main() {
   const pool = new Pool(pgConnection(url, process.env.DATABASE_SSL_CA))
   const db = drizzle(pool, { schema })
   try {
+    const leftover = await leftoverAnnualPriceResources(db)
+    if (leftover.length) {
+      throw new Error(
+        `자동 수집 자원에 USGS 연평균 수동 행이 남아 있다(${leftover.join(", ")}). npm run db:seed:b-prices를 먼저 돌린다`
+      )
+    }
     // 출처마다 따로 돈다 — 한 출처가 실패해도 다른 출처는 적재한다.
     const outcomes = [
       await backfill("Pink Sheet", "pink_sheet", db, async () => {
@@ -51,6 +73,33 @@ async function main() {
         )),
         message: "backfill FRED series/observations",
       })),
+      await backfill("IMF", "imf", db, async () => {
+        const file = await downloadImf()
+        const run = await importImf(
+          file.data,
+          { updatedOn: file.updatedOn, holdLargeMoves: false },
+          db
+        )
+        const modified = file.lastModified?.toISOString() ?? "unknown"
+        return {
+          ...run,
+          message: `backfill ${IMF_FILE_URL} (Last-Modified ${modified})`,
+        }
+      }),
+      await backfill("관세청", "customs_kr", db, async () => {
+        const months = {
+          from: CUSTOMS_KR_FROM,
+          to: previousMonthKst(new Date()),
+        }
+        const run = await importCustomsKr(
+          {
+            apiKey: process.env.DATA_GO_KR_SERVICE_KEY,
+            months,
+          },
+          db
+        )
+        return { ...run, message: `backfill ${run.message}` }
+      }),
     ]
 
     const summary = await db.execute<{
@@ -84,7 +133,7 @@ async function main() {
   }
 }
 
-// 키가 없어 건너뛴 FRED는 실패로 치지 않는다.
+// 키가 없어 건너뛴 FRED·관세청은 실패로 치지 않는다.
 async function backfill(
   label: string,
   source: schema.PriceSource,
@@ -95,11 +144,11 @@ async function backfill(
     const log = await withFetchLog(source, run, db)
     const { inserted, revised, held } = log.result
     process.stdout.write(
-      `${label}(${log.sourceUpdatedOn} 갱신): ${log.outcome}, 추가 ${inserted}건, 수정 ${revised}건, 보류 ${held}건\n`
+      `${label}(${log.sourceUpdatedOn ?? "갱신일 없음"} 갱신): ${log.outcome}, 추가 ${inserted}건, 수정 ${revised}건, 보류 ${held}건\n`
     )
     return "ok"
   } catch (error) {
-    if (error instanceof FredKeyMissingError) {
+    if (error instanceof SourceKeyMissingError) {
       process.stdout.write(`${label}: 건너뜀 — ${error.message}\n`)
       return "skipped"
     }

@@ -34,9 +34,8 @@ describe("parsePinkSheet", () => {
       { month: "1960-02-01", value: 728 },
       { month: "2026-11-01", value: 13109 },
     ])
+    // 가격이 처음 나오기 전의 빈 달은 시리즈에 넣지 않는다.
     expect(sheet.series.get("Phosphate rock")).toEqual([
-      { month: "1960-01-01", value: null },
-      { month: "1960-02-01", value: null },
       { month: "2026-11-01", value: 130 },
     ])
     expect([...sheet.series.keys()]).toEqual(["Copper", "Phosphate rock"])

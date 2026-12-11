@@ -267,15 +267,31 @@ describe("A등급 콘텐츠 초안", () => {
     "Ag",
     "Al",
     "Au",
+    "Co",
     "Cu",
     "Fe",
+    "Ga",
+    "Ge",
+    "In",
     "K",
+    "Li",
+    "Mg",
+    "Mn",
+    "Mo",
+    "Nb",
+    "Nd",
     "Ni",
     "P",
     "Pb",
+    "Pd",
+    "Pr",
     "Pt",
+    "Rh",
+    "Sb",
+    "Si",
     "Sn",
     "U",
+    "W",
     "Zn",
   ]
   const ENERGY_WOOD_FERTILIZER = [
@@ -288,7 +304,7 @@ describe("A등급 콘텐츠 초안", () => {
   ]
   const label = (c: ContentSeed) => c.symbol ?? c.slug
 
-  it("A등급 원소 콘텐츠 파일은 정확히 13개 자원에 하나씩 있다", () => {
+  it("A등급 원소 콘텐츠 파일은 정확히 29개 자원에 하나씩 있다", () => {
     const symbols = CONTENT.flatMap((c) => (c.symbol ? [c.symbol] : []))
     const aGrade = symbols.filter((s) => ELEMENT_PRICING[s]?.grade === "A")
     expect(aGrade.sort()).toEqual(ELEMENTS)

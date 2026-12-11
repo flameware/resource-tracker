@@ -45,6 +45,7 @@ export async function upsertResources(
         grade: sql`excluded.grade`,
         priceSource: sql`excluded.price_source`,
         priceSeries: sql`excluded.price_series`,
+        priceDivisor: sql`excluded.price_divisor`,
         benchmarkLabel: sql`excluded.benchmark_label`,
         proxyLabel: sql`excluded.proxy_label`,
         tradeUnit: sql`excluded.trade_unit`,

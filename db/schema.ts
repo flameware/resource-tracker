@@ -38,7 +38,12 @@ export const REVIEW_STATUSES = ["draft", "reviewed"] as const
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number]
 
 /** 자동 수집 출처. 손 입력 자원(B등급)은 출처 열을 비운다. */
-export const PRICE_SOURCES = ["pink_sheet", "fred"] as const
+export const PRICE_SOURCES = [
+  "pink_sheet",
+  "fred",
+  "imf",
+  "customs_kr",
+] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
 export const INPUT_METHODS = ["auto", "manual"] as const
@@ -88,6 +93,8 @@ const updatedAt = () =>
  * - 가격 지표는 자원마다 하나다: 출처(price_source) + 출처 안의 시리즈 이름(price_series) +
  *   화면에 쓰는 지표 이름(benchmark_label).
  * - 대리 가격(proxy_label이 있음)을 쓰는 자원은 kg당 가격을 갖지 않는다(kg_per_unit 비움).
+ * - 출처 시리즈의 단위가 거래 단위와 다르면 수집기가 출처 값을 price_divisor로 나눠 저장한다
+ *   (IMF 몰리브덴은 톤당 값 → kg당 값이라 1000). 비우면 그대로 저장한다.
  */
 export const resources = pgTable(
   "resources",
@@ -104,6 +111,7 @@ export const resources = pgTable(
     grade: text("grade").$type<Grade>().notNull().default("C"),
     priceSource: text("price_source").$type<PriceSource>(),
     priceSeries: text("price_series"),
+    priceDivisor: numeric("price_divisor", { mode: "number" }),
     benchmarkLabel: text("benchmark_label"),
     proxyLabel: text("proxy_label"),
     tradeUnit: text("trade_unit"),
@@ -151,6 +159,10 @@ export const resources = pgTable(
     check(
       "resources_no_kg_for_proxy",
       sql`${t.proxyLabel} is null or ${t.kgPerUnit} is null`
+    ),
+    check(
+      "resources_price_divisor_with_source",
+      sql`${t.priceDivisor} is null or (${t.priceSource} is not null and ${t.priceDivisor} > 0)`
     ),
     check(
       "resources_kg_per_unit_positive",

@@ -5,6 +5,7 @@ import {
   formatChange,
   formatMonth,
   formatUsd,
+  priceBasis,
   priceSourceCredit,
 } from "./format"
 
@@ -58,6 +59,25 @@ describe("priceSourceCredit", () => {
       name: "World Bank Commodity Price Data (The Pink Sheet)",
       license: { name: "CC BY 4.0" },
     })
+  })
+
+  it("IMF는 이용 조건이 요구하는 출처 표기와 자료 링크를 밝힌다", () => {
+    expect(priceSourceCredit("imf")).toEqual({
+      name: "International Monetary Fund, Primary Commodity Prices",
+      url: "https://www.imf.org/en/research/commodity-prices",
+    })
+  })
+
+  it("IMF 월 가격은 월평균이다", () => {
+    expect(priceBasis("imf")).toBe("월평균")
+  })
+
+  it("관세청 갈륨 수입 단가는 관세청 수출입무역통계와 공공데이터포털 자료 링크를 밝히고 월평균이다", () => {
+    expect(priceSourceCredit("customs_kr")).toEqual({
+      name: "관세청 수출입무역통계(공공데이터포털)",
+      url: "https://www.data.go.kr/data/15100475/openapi.do",
+    })
+    expect(priceBasis("customs_kr")).toBe("월평균")
   })
 
   it("FRED와 모르는 출처도 이름을 낸다", () => {

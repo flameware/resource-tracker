@@ -174,9 +174,14 @@ export const ELEMENT_CATEGORIES: Record<string, readonly CategorySlug[]> = {
 /** 등급과 가격 지표. 여기 없는 원소는 C등급이고 가격 필드를 모두 비운다. */
 export type PricingSeed = {
   grade: Grade
-  /** 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID). */
+  /**
+   * 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID,
+   * IMF는 `External` 시트 1행의 코드이고 코드가 없는 열은 2행의 설명, 관세청은 10자리 HS 코드).
+   */
   priceSource?: PriceSource
   priceSeries?: string
+  /** 출처 값을 이 수로 나눠 거래 단위 가격으로 저장한다(출처 단위와 거래 단위가 다를 때만). */
+  priceDivisor?: number
   benchmarkLabel?: string
   proxyLabel?: string
   tradeUnit?: string
@@ -185,8 +190,26 @@ export type PricingSeed = {
 
 const pinkSheet = (priceSeries: string) =>
   ({ priceSource: "pink_sheet", priceSeries }) as const
+const imf = (priceSeries: string) =>
+  ({ priceSource: "imf", priceSeries }) as const
 const TROY_OZ_KG = 0.0311034768
-const LB_KG = 0.45359237
+const customsKr = (priceSeries: string, name: string) =>
+  ({
+    grade: "A",
+    benchmarkLabel: `한국 ${name} 수입 단가(CIF)`,
+    tradeUnit: "kg",
+    kgPerUnit: 1,
+    priceSource: "customs_kr",
+    priceSeries,
+  }) as const
+const NDFEB_MAGNET = {
+  grade: "A",
+  benchmarkLabel: "한국 영구자석 수입 단가(CIF)",
+  proxyLabel: "금속 영구자석(네오디뮴 자석)",
+  tradeUnit: "kg",
+  priceSource: "customs_kr",
+  priceSeries: "8505119000",
+} as const
 const LME = { benchmarkLabel: "LME 현물", tradeUnit: "mt", kgPerUnit: 1000 }
 const LONDON = {
   benchmarkLabel: "런던 고시 가격",
@@ -237,81 +260,80 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     priceSource: "fred",
     priceSeries: "PURANUSDM",
   },
-  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
-  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
+  // A등급: IMF 국제 원자재 가격(Primary Commodity Prices) 월별 시세(#52)
+  Co: { grade: "A", ...LME, ...imf("PCOBA") },
   Pd: {
-    grade: "B",
-    benchmarkLabel: "미국 Engelhard 미가공 금속",
+    grade: "A",
+    benchmarkLabel: "LME 현물",
     tradeUnit: "troy oz",
     kgPerUnit: TROY_OZ_KG,
+    ...imf("PPALLA"),
   },
-  Rh: {
-    grade: "B",
-    benchmarkLabel: "미국 Engelhard 미가공 금속",
-    tradeUnit: "troy oz",
-    kgPerUnit: TROY_OZ_KG,
-  },
-  Co: {
-    grade: "B",
-    benchmarkLabel: "미국 현물 코발트 캐소드",
-    tradeUnit: "lb",
-    kgPerUnit: LB_KG,
-  },
-  Ga: {
-    grade: "B",
-    benchmarkLabel: "미국 갈륨 금속 수입 단가",
+  // IMF 단위는 USD/t다. 거래 단위를 kg으로 두고 톤 값을 1,000으로 나눠 저장한다.
+  Mo: {
+    grade: "A",
+    benchmarkLabel: "LME 배소 정광",
+    proxyLabel: "배소 몰리브덴 정광(Mo 57–63%)",
     tradeUnit: "kg",
-    kgPerUnit: 1,
+    ...imf("PLMMODY"),
+    priceDivisor: 1000,
   },
-  Mg: {
-    grade: "B",
-    benchmarkLabel: "미국 현물 마그네슘 금속",
-    tradeUnit: "lb",
-    kgPerUnit: LB_KG,
-  },
-  Si: {
-    grade: "B",
-    benchmarkLabel: "미국 규소 금속 수입가",
-    tradeUnit: "lb",
-    kgPerUnit: LB_KG,
-  },
-  // B등급, 대리 가격(kg당 가격 없음)
+  // IMF 코드가 없는 열이라 설명으로 찾는다. 실제 파일의 설명은 "≥99%"가 "=99%"로 들어 있다.
+  // 세 금속 모두 USD/t다. 리튬은 탄산리튬, 망간은 광석 대신 금속 가격으로 바꿨다(#51).
   Li: {
-    grade: "B",
-    benchmarkLabel: "미국 탄산리튬 배터리급",
-    proxyLabel: "탄산리튬(배터리급)",
+    grade: "A",
+    benchmarkLabel: "리튬 금속(배터리급)",
     tradeUnit: "mt",
+    kgPerUnit: 1000,
+    ...imf("Lithium Metal =99%, Battery Grade"),
   },
   Mn: {
-    grade: "B",
-    benchmarkLabel: "망간광석 중국 도착가(망간 함량 기준)",
-    proxyLabel: "망간광석(Mn 44%)",
-    tradeUnit: "mtu",
+    grade: "A",
+    benchmarkLabel: "전해 망간 금속 북서유럽 도착가",
+    tradeUnit: "mt",
+    kgPerUnit: 1000,
+    ...imf("Manganese Electro CIF NWE (US$/MT)"),
   },
-  Mo: {
-    grade: "B",
-    benchmarkLabel: "미국 산화몰리브덴(Mo 57%)",
-    proxyLabel: "산화몰리브덴(MoO3)",
-    tradeUnit: "kg",
+  Si: {
+    grade: "A",
+    benchmarkLabel: "규소 금속 북서유럽 도착가",
+    tradeUnit: "mt",
+    kgPerUnit: 1000,
+    ...imf("Silicon Lumps CIF NWE (US$/MT)"),
   },
+  // A등급: 한국 관세청 수입 실적(공공데이터포털)으로 낸 월 수입 단가(#57·#58·#59). 시리즈는 HS 코드이고 출처
+  // 단위는 USD/kg다. 수입량 기준선은 `lib/prices/customs-kr.ts`의 MIN_MONTHLY_IMPORT_KG에 둔다.
+  Ga: customsKr("8112923000", "갈륨"),
+  Mg: customsKr("8104110000", "마그네슘"),
+  // #59: 가격이 없던 C등급에서 올린 자원
+  In: customsKr("8112925000", "인듐"),
+  Sb: customsKr("8110100000", "안티몬"),
+  Nb: customsKr("8112926000", "니오븀"),
+  Ge: customsKr("8112921000", "게르마늄"),
+  // 거래 단위를 troy oz로 두고 kg 값을 1 troy oz의 kg 수 역수로 나눠 저장한다.
+  Rh: {
+    grade: "A",
+    benchmarkLabel: "한국 로듐 수입 단가(CIF)",
+    tradeUnit: "troy oz",
+    kgPerUnit: TROY_OZ_KG,
+    priceSource: "customs_kr",
+    priceSeries: "7110310000",
+    priceDivisor: 1 / TROY_OZ_KG,
+  },
+  // A등급, 관세청, 대리 가격. 텅스텐은 APT가 든 텅스텐산염, 네오디뮴·프라세오디뮴은 같은 금속 영구자석 단가를 쓴다.
   W: {
-    grade: "B",
-    benchmarkLabel: "텅스텐 정광 로테르담 창고 인도가",
-    proxyLabel: "텅스텐 정광(WO3 기준)",
-    tradeUnit: "dmtu",
-  },
-  Pr: {
-    grade: "B",
-    benchmarkLabel: "산화프라세오디뮴 99.99% FOB",
-    proxyLabel: "산화프라세오디뮴",
+    grade: "A",
+    benchmarkLabel: "한국 텅스텐산염 수입 단가(CIF)",
+    proxyLabel: "텅스텐산염(APT)",
     tradeUnit: "kg",
+    priceSource: "customs_kr",
+    priceSeries: "2841800000",
   },
-  Nd: {
-    grade: "B",
-    benchmarkLabel: "산화네오디뮴 99.5% FOB",
-    proxyLabel: "산화네오디뮴",
-    tradeUnit: "kg",
-  },
+  Nd: NDFEB_MAGNET,
+  Pr: NDFEB_MAGNET,
+  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
+  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
+  // B등급, 대리 가격(kg당 가격 없음)
   Tb: {
     grade: "B",
     benchmarkLabel: "산화테르븀 99.99% FOB",

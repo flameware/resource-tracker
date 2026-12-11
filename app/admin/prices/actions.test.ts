@@ -30,7 +30,7 @@ const { confirmHeldPriceAction, saveManualPriceAction } =
   await import("./actions")
 
 let db: TestDb
-let lithium: number
+let terbium: number
 let copper: number
 
 async function resourceId(symbol: string): Promise<number> {
@@ -91,7 +91,7 @@ beforeEach(async () => {
   state.auth = createAuth(db)
   state.headers = new Headers()
   state.revalidatePath.mockClear()
-  lithium = await resourceId("Li")
+  terbium = await resourceId("Tb")
   copper = await resourceId("Cu")
   await applyPrices(
     [
@@ -103,21 +103,21 @@ beforeEach(async () => {
   )
 })
 
-const LITHIUM_NOVEMBER = () => ({
-  resourceId: String(lithium),
+const TERBIUM_NOVEMBER = () => ({
+  resourceId: String(terbium),
   month: "2026-11",
   value: "9800",
-  source: "Benchmark 리튬 보고서",
+  source: "Shanghai Metals Market 산화테르븀 시세",
 })
 
 describe("로그인하지 않은 쓰기", () => {
   it("수동 입력은 로그인 페이지로 보내고 저장하지 않는다", async () => {
     expect(
       await redirectTarget(
-        saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
+        saveManualPriceAction(IDLE, form(TERBIUM_NOVEMBER()))
       )
     ).toBe("/login")
-    expect(await stored(lithium)).toEqual([])
+    expect(await stored(terbium)).toEqual([])
     expect(state.revalidatePath).not.toHaveBeenCalled()
   })
 
@@ -135,10 +135,10 @@ describe("saveManualPriceAction", () => {
   beforeEach(async () => signIn(state.auth as Auth))
 
   it("저장하고 홈과 그 자원 상세를 다시 생성한다", async () => {
-    const result = await saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
+    const result = await saveManualPriceAction(IDLE, form(TERBIUM_NOVEMBER()))
 
     expect(result).toMatchObject({ status: "ok" })
-    expect(await stored(lithium)).toEqual([
+    expect(await stored(terbium)).toEqual([
       {
         month: "2026-11-01",
         value: 9800,
@@ -148,15 +148,15 @@ describe("saveManualPriceAction", () => {
     ])
     expect(state.revalidatePath.mock.calls).toEqual([
       ["/"],
-      ["/resources/lithium"],
+      ["/resources/terbium"],
       ["/admin/prices", "layout"],
     ])
   })
 
   it("같은 연월에 값이 있으면 확인을 받고, 확인하면 덮어쓴다", async () => {
-    await saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
+    await saveManualPriceAction(IDLE, form(TERBIUM_NOVEMBER()))
     state.revalidatePath.mockClear()
-    const again = { ...LITHIUM_NOVEMBER(), value: "10100" }
+    const again = { ...TERBIUM_NOVEMBER(), value: "10100" }
 
     const asked = await saveManualPriceAction(IDLE, form(again))
     expect(asked).toMatchObject({ status: "confirm" })
@@ -170,13 +170,13 @@ describe("saveManualPriceAction", () => {
       form({ ...again, overwrite: "1" })
     )
     expect(saved).toMatchObject({ status: "ok" })
-    expect((await stored(lithium))[0]).toMatchObject({ value: 10100 })
+    expect((await stored(terbium))[0]).toMatchObject({ value: 10100 })
   })
 
   it("B등급이 아닌 자원은 저장하지 않는다", async () => {
     const result = await saveManualPriceAction(
       IDLE,
-      form({ ...LITHIUM_NOVEMBER(), resourceId: String(copper) })
+      form({ ...TERBIUM_NOVEMBER(), resourceId: String(copper) })
     )
 
     expect(result).toMatchObject({ status: "error" })
@@ -187,11 +187,11 @@ describe("saveManualPriceAction", () => {
   it("출처가 비면 저장하지 않는다", async () => {
     const result = await saveManualPriceAction(
       IDLE,
-      form({ ...LITHIUM_NOVEMBER(), source: "  " })
+      form({ ...TERBIUM_NOVEMBER(), source: "  " })
     )
 
     expect(result).toMatchObject({ status: "error" })
-    expect(await stored(lithium)).toEqual([])
+    expect(await stored(terbium)).toEqual([])
   })
 
   it.each([
@@ -200,7 +200,7 @@ describe("saveManualPriceAction", () => {
   ])("값 %s는 거부한다", async (value) => {
     const result = await saveManualPriceAction(
       IDLE,
-      form({ ...LITHIUM_NOVEMBER(), value })
+      form({ ...TERBIUM_NOVEMBER(), value })
     )
     expect(result).toMatchObject({ status: "error" })
   })
@@ -208,7 +208,7 @@ describe("saveManualPriceAction", () => {
   it("연월 형식이 틀리면 거부한다", async () => {
     const result = await saveManualPriceAction(
       IDLE,
-      form({ ...LITHIUM_NOVEMBER(), month: "2026-13" })
+      form({ ...TERBIUM_NOVEMBER(), month: "2026-13" })
     )
     expect(result).toMatchObject({ status: "error" })
   })

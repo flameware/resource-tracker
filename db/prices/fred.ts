@@ -1,28 +1,15 @@
-import { eq } from "drizzle-orm"
-
-import {
-  fetchFredObservations,
-  fetchFredUpdatedOn,
-  FredError,
-} from "@/lib/prices/fred"
+import { fetchFredObservations, fetchFredUpdatedOn } from "@/lib/prices/fred"
 
 import { getDb, type Db } from "../index"
-import * as schema from "../schema"
 import {
   applyPrices,
+  linkedResources,
   noChanges,
+  observationsOf,
   type ApplyResult,
   type PriceObservation,
 } from "./apply-prices"
-import type { FetchRun } from "./fetch-log"
-
-// 과거 적재는 이 에러면 FRED만 건너뛰고 다른 출처를 계속한다.
-export class FredKeyMissingError extends FredError {
-  override name = "FredKeyMissingError"
-  constructor() {
-    super("FRED_API_KEY is not set; FRED skipped")
-  }
-}
+import { SourceKeyMissingError, type FetchRun } from "./fetch-log"
 
 export type FredImportOptions = {
   apiKey: string | undefined
@@ -37,20 +24,14 @@ export async function importFred(
   db: Db = getDb()
 ): Promise<FetchRun & { result: ApplyResult }> {
   const { apiKey } = options
-  if (!apiKey) throw new FredKeyMissingError()
+  if (!apiKey) throw new SourceKeyMissingError("FRED_API_KEY", "FRED")
 
-  const linked = await db
-    .select({
-      id: schema.resources.id,
-      series: schema.resources.priceSeries,
-    })
-    .from(schema.resources)
-    .where(eq(schema.resources.priceSource, "fred"))
+  const linked = await linkedResources("fred", db)
 
   // 출처 갱신일은 가장 늦은 시리즈 갱신일이다.
   let sourceUpdatedOn: string | null = null
   for (const r of linked) {
-    const on = await fetchFredUpdatedOn(r.series!, apiKey, options.fetch)
+    const on = await fetchFredUpdatedOn(r.series, apiKey, options.fetch)
     if (!sourceUpdatedOn || on > sourceUpdatedOn) sourceUpdatedOn = on
   }
   if (sourceUpdatedOn && sourceUpdatedOn === options.unlessUpdatedOn) {
@@ -63,8 +44,8 @@ export async function importFred(
 
   const observations: PriceObservation[] = []
   for (const r of linked) {
-    const values = await fetchFredObservations(r.series!, apiKey, options.fetch)
-    for (const v of values) observations.push({ resourceId: r.id, ...v })
+    const values = await fetchFredObservations(r.series, apiKey, options.fetch)
+    observations.push(...observationsOf(r, values))
   }
 
   const result = await applyPrices(

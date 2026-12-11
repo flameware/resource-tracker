@@ -6,7 +6,7 @@ export const tungsten: ContentSeed = {
   summary:
     "금속 중 녹는점이 가장 높고 단단해 초경합금 공구에 주로 쓰는 금속. 광산 생산의 약 80%가 중국이다",
   priceDrivers: [
-    "중국 공급과 수출 통제: 2025년 2월 중국이 일부 텅스텐 품목을 수출 통제하자 로테르담 정광 값이 연중 266달러에서 551달러(mtu)로 뛰었다(USGS)",
+    "중국 공급과 수출 통제: 2025년 2월 중국이 일부 텅스텐 품목을 수출 통제하자 로테르담 정광 값이 연중 266달러에서 551달러(mtu)로 뛰었고(USGS), 차트의 한국 텅스텐산염(APT) 수입 단가도 2025년 kg당 약 50달러에서 2026년 약 180달러로 올랐다(관세청)",
     "미국의 대중 관세와 공급망 재편: 2024년 말 중국산 텅스텐 제품 관세를 50%로 올렸다",
     "초경합금 공구 수요: 금속가공·건설·광업·석유가스 시추 경기",
     "중국 밖 신규 광산: 카자흐스탄 Boguty, 한국 상동 등",
@@ -54,5 +54,6 @@ export const tungsten: ContentSeed = {
   ],
   sources: [
     "USGS, Mineral Commodity Summaries 2026: Tungsten — https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-tungsten.pdf",
+    '한국 텅스텐산염(APT) 수입 단가: 관세청 수출입무역통계, 공공데이터포털 "관세청_품목별 국가별 수출입실적(GW)" HS 2841800000 — https://www.data.go.kr/data/15100475/openapi.do',
   ],
 }

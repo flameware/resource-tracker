@@ -1,5 +1,6 @@
-// 연평균은 그해 12월 값으로 넣는다(수동·확정).
-import { and, eq, inArray, sql } from "drizzle-orm"
+// 연평균은 그해 12월 값으로 넣는다(수동·확정). 목록에서 빠진 자원(자동 수집으로 옮긴 자원)에 이 시드가
+// 남긴 행은 지운다 — 수동 값은 자동 수집이 덮어쓰지 않기 때문이다.
+import { and, asc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm"
 
 import { ANNUAL_AVERAGE } from "@/lib/prices/format"
 
@@ -22,7 +23,11 @@ export function annualPriceSource(year: number): string {
   return year === ESTIMATED_YEAR ? ESTIMATED_SOURCE : ANNUAL_SOURCE
 }
 
-export type BGradeSeedResult = { resources: number; prices: number }
+export type BGradeSeedResult = {
+  resources: number
+  prices: number
+  removed: number
+}
 
 export async function seedBGradePrices(db: Db): Promise<BGradeSeedResult> {
   const resources = await db
@@ -64,6 +69,28 @@ export async function seedBGradePrices(db: Db): Promise<BGradeSeedResult> {
     ]
   })
 
+  const listed = db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(
+      and(
+        eq(schema.resources.kind, "element"),
+        inArray(
+          schema.resources.symbol,
+          B_GRADE_PRICES.map((p) => p.symbol)
+        )
+      )
+    )
+  const removed = await db
+    .delete(schema.prices)
+    .where(
+      and(
+        inArray(schema.prices.source, SEED_SOURCES),
+        notInArray(schema.prices.resourceId, listed)
+      )
+    )
+    .returning({ resourceId: schema.prices.resourceId })
+
   await db
     .insert(schema.prices)
     .values(rows)
@@ -78,5 +105,33 @@ export async function seedBGradePrices(db: Db): Promise<BGradeSeedResult> {
       setWhere: inArray(schema.prices.source, SEED_SOURCES),
     })
 
-  return { resources: idBySymbol.size, prices: rows.length }
+  return {
+    resources: idBySymbol.size,
+    prices: rows.length,
+    removed: removed.length,
+  }
+}
+
+/**
+ * 자동 수집으로 옮겼는데 이 시드의 USGS 연평균 행이 남은 자원(기호, 비원소면 slug). 수동 값은 자동 수집이 덮어쓰지
+ * 않으므로, 남아 있으면 과거 적재 뒤에도 그 해 12월이 연평균으로 남는다.
+ */
+export async function leftoverAnnualPriceResources(db: Db): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({
+      name: sql<string>`coalesce(${schema.resources.symbol}, ${schema.resources.slug})`,
+    })
+    .from(schema.prices)
+    .innerJoin(
+      schema.resources,
+      eq(schema.resources.id, schema.prices.resourceId)
+    )
+    .where(
+      and(
+        isNotNull(schema.resources.priceSource),
+        inArray(schema.prices.source, SEED_SOURCES)
+      )
+    )
+    .orderBy(asc(sql`1`))
+  return rows.map((r) => r.name)
 }

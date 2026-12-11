@@ -52,6 +52,38 @@ type Stored = {
   inputMethod: schema.InputMethod
 }
 
+export type LinkedResource = {
+  id: number
+  series: string
+  divisor: number | null
+}
+
+export async function linkedResources(
+  source: schema.PriceSource,
+  db: Db
+): Promise<LinkedResource[]> {
+  const rows = await db
+    .select({
+      id: schema.resources.id,
+      series: schema.resources.priceSeries,
+      divisor: schema.resources.priceDivisor,
+    })
+    .from(schema.resources)
+    .where(eq(schema.resources.priceSource, source))
+  return rows.map((r) => ({ ...r, series: r.series! }))
+}
+
+export function observationsOf(
+  { id, divisor }: LinkedResource,
+  values: readonly MonthlyValue[]
+): PriceObservation[] {
+  return values.map(({ month, value }) => ({
+    resourceId: id,
+    month,
+    value: value === null || divisor === null ? value : value / divisor,
+  }))
+}
+
 export function isLargeMove(previous: number, value: number): boolean {
   return Math.abs(value / previous - 1) > LARGE_MOVE
 }
