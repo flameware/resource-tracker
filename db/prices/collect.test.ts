@@ -91,7 +91,7 @@ function imfFile(rows: [month: string, co: number, pd: number, mo: number][]) {
 /** Pink Sheet 페이지·파일, FRED API, IMF 파일, 관세청 API를 흉내 낸다. 없는 출처는 503이다. 부른 주소를 남긴다. */
 function fakeSources(source: Source) {
   const calls: string[] = []
-  // 관세청 요청의 쿼리(기간·국가). 키는 남기지 않는다.
+  // 관세청 요청의 쿼리(기간·HS 코드). 키는 남기지 않는다.
   const customsQueries: URLSearchParams[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
@@ -116,9 +116,8 @@ function fakeSources(source: Source) {
       const query = new URL(url).searchParams
       query.delete("serviceKey")
       customsQueries.push(query)
-      const country = query.get("cntyCd")
       return new Response(
-        nitemtradeXml(customsKr.filter((row) => row[1] === country))
+        nitemtradeXml(query.get("hsSgn") === "8112923000" ? customsKr : [])
       )
     }
     if (url.startsWith(FRED_API) && fred) {
@@ -544,6 +543,22 @@ describe("collectPrices", () => {
     )
     expect(new Set(windows)).toEqual(new Set(["202512-202611"]))
     expect(revalidated.flat()).toContain("/resources/gallium")
+  })
+
+  it("관세청 수입 단가는 전월 대비 50% 넘게 움직여도 보류하지 않는다", async () => {
+    const { run } = collect({
+      customsKr: [
+        ["2026.06", "TW", 270_000, 100],
+        ["2026.11", "JP", 82_000, 100],
+      ],
+    })
+    await run
+
+    // 2,700 → 820: 70% 하락. 소량 샘플은 수입량 기준선이 거른다.
+    expect(await pricesOf("Ga")).toEqual([
+      { month: "2026-06-01", value: 2700, status: "confirmed" },
+      { month: "2026-11-01", value: 820, status: "confirmed" },
+    ])
   })
 
   it("관세청 키가 없으면 관세청만 건너뛰고 이유를 남긴다", async () => {

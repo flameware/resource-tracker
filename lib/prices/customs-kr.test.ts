@@ -10,7 +10,7 @@ import {
 
 const KEY = "abc%2Bdef%3D%3D"
 
-/** 국가별 수입 행을 갖고, 요청의 국가·기간에 맞는 행만 돌려준다. 부른 주소를 남긴다. */
+/** 국가별 수입 행을 갖고, 요청 기간에 드는 모든 나라의 행을 돌려준다. 부른 주소를 남긴다. */
 function fakeApi(rows: readonly ImportRow[]) {
   const requests: string[] = []
   const fetch = async (input: string | URL | Request) => {
@@ -19,8 +19,7 @@ function fakeApi(rows: readonly ImportRow[]) {
     const q = url.searchParams
     const yymm = (year: string) => year.replace(".", "")
     const served = rows.filter(
-      ([year, country]) =>
-        country === q.get("cntyCd") &&
+      ([year]) =>
         yymm(year) >= q.get("strtYymm")! &&
         yymm(year) <= q.get("endYymm")!
     )
@@ -74,7 +73,7 @@ describe("fetchImportUnitValues", () => {
 
     expect(values).toEqual([{ month: "2026-01-01", value: 1300 }])
   })
-  it("1년이 넘는 기간은 12개월씩 나눠 나라마다 받고, Encoding 키를 다시 인코딩하지 않는다", async () => {
+  it("1년이 넘는 기간은 12개월씩 나눠 국가 코드 없이 한 번씩 받고, Encoding 키를 다시 인코딩하지 않는다", async () => {
     const api = fakeApi([
       ["2024.03", "CN", 22_000, 100],
       ["2025.02", "CN", 23_000, 100],
@@ -91,7 +90,6 @@ describe("fetchImportUnitValues", () => {
 
     expect(values.map((v) => v.value)).toEqual([220, 230, 240, 250])
     const windows = api.requests
-      .filter((url) => url.includes("cntyCd=CN"))
       .map((url) => new URL(url).searchParams)
       .map((q) => [q.get("strtYymm"), q.get("endYymm")])
     expect(windows).toEqual([
@@ -101,6 +99,7 @@ describe("fetchImportUnitValues", () => {
     for (const url of api.requests) {
       expect(url).toContain(`serviceKey=${KEY}&`)
       expect(url).toContain("hsSgn=8112923000")
+      expect(url).not.toContain("cntyCd")
     }
   })
   it.each([

@@ -1,8 +1,8 @@
 /**
  * 한국 관세청 품목별·국가별 수입 실적(공공데이터포털 "관세청_품목별 국가별 수출입실적(GW)")으로 낸 월별 수입 단가.
  *
- * - 국가 코드가 필수 파라미터라 주요 수입국을 나라별로 받아 달마다 합친다. 그 달 값은
- *   Σ수입금액(USD, CIF) ÷ Σ수입량(kg)이다.
+ * - 국가 코드(`cntyCd`) 없이 부르면 모든 나라의 행이 한 번에 온다. 달마다 나라를 합쳐
+ *   Σ수입금액(USD, CIF) ÷ Σ수입량(kg)을 낸다.
  * - 수입량 합이 기준선 미만인 달은 소량 샘플 단가라 값을 내지 않는다.
  * - 한 요청의 조회 기간은 1년 이내다.
  * - 서비스 키는 공공데이터포털이 준 Encoding 키를 그대로 주소에 붙인다(다시 인코딩하면 30 오류). 키가 주소에
@@ -12,28 +12,6 @@ import type { MonthlyValue } from "./observations"
 
 export const CUSTOMS_KR_API =
   "https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
-
-/**
- * 2017-01~2026-11에 갈륨 수입이 있었던 나라와 여유분. 국가 코드 없이 부르면 전체가 오지만 문서상 필수라
- * 나라별로 부른다.
- */
-export const IMPORT_COUNTRIES = [
-  "CN",
-  "JP",
-  "DE",
-  "TW",
-  "US",
-  "FR",
-  "GB",
-  "CA",
-  "HK",
-  "SG",
-  "KZ",
-  "RU",
-  "NL",
-  "BE",
-  "AT",
-] as const
 
 /** 월 수입량 합이 이보다 적으면 그 달 값을 내지 않는다(kg당 수천 달러의 소량 샘플 단가를 거른다). */
 export const MIN_MONTHLY_IMPORT_KG = 50
@@ -111,7 +89,6 @@ function parseImports(xml: string): MonthlyImport[] {
 
 async function fetchImports(
   hsCode: string,
-  country: string,
   range: MonthRange,
   apiKey: string,
   fetchImpl: typeof fetch
@@ -120,7 +97,6 @@ async function fetchImports(
     strtYymm: range.from.replace("-", ""),
     endYymm: range.to.replace("-", ""),
     hsSgn: hsCode,
-    cntyCd: country,
   })
   const response = await fetchImpl(
     `${CUSTOMS_KR_API}?serviceKey=${apiKey}&${params}`
@@ -129,7 +105,7 @@ async function fetchImports(
   if (!response.ok) {
     const reason = text(body, "errMsg") ?? "no error message"
     throw new CustomsKrError(
-      `customs API ${hsCode} ${country} returned ${response.status}: ${reason}`
+      `customs API ${hsCode} returned ${response.status}: ${reason}`
     )
   }
   return parseImports(body)
@@ -157,11 +133,7 @@ export async function fetchImportUnitValues(
   // 동시에 부르면 게이트웨이가 429로 막는다. 한 번에 하나씩 부른다.
   const imports: MonthlyImport[] = []
   for (const window of windows(range)) {
-    for (const country of IMPORT_COUNTRIES) {
-      imports.push(
-        ...(await fetchImports(hsCode, country, window, apiKey, fetchImpl))
-      )
-    }
+    imports.push(...(await fetchImports(hsCode, window, apiKey, fetchImpl)))
   }
   return unitValues(imports)
 }

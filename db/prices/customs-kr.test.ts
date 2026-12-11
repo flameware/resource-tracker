@@ -15,13 +15,15 @@ beforeEach(async () => {
   await seedElements(db)
 })
 
-/** 요청의 국가에 맞는 행만 돌려준다(기간은 무시). 부른 주소를 남긴다. */
+/** 요청의 HS 코드에 맞는 행을 모두 돌려준다(기간은 무시). 부른 주소를 남긴다. */
 function fakeApi(rows: readonly ImportRow[]) {
   const requests: string[] = []
   const fetch = async (input: string | URL | Request) => {
     requests.push(String(input))
-    const country = new URL(String(input)).searchParams.get("cntyCd")
-    return new Response(nitemtradeXml(rows.filter((r) => r[1] === country)))
+    const hsCode = new URL(String(input)).searchParams.get("hsSgn")
+    return new Response(
+      nitemtradeXml(hsCode === "8112923000" ? rows : [])
+    )
   }
   return { fetch: fetch as typeof globalThis.fetch, requests }
 }
@@ -59,7 +61,6 @@ describe("importCustomsKr", () => {
       {
         apiKey: "key",
         months: { from: "2024-01", to: "2024-12" },
-        holdLargeMoves: false,
         fetch: api.fetch,
       },
       db
@@ -83,7 +84,6 @@ describe("importCustomsKr", () => {
       {
         apiKey: "key",
         months,
-        holdLargeMoves: false,
         fetch: fakeApi([["2024.10", "CN", 785_380, 2000]]).fetch,
       },
       db
@@ -93,7 +93,6 @@ describe("importCustomsKr", () => {
       {
         apiKey: "key",
         months,
-        holdLargeMoves: true,
         fetch: fakeApi([["2024.10", "CN", 800_000, 2000]]).fetch,
       },
       db
@@ -111,7 +110,6 @@ describe("importCustomsKr", () => {
         {
           apiKey: undefined,
           months: { from: "2024-01", to: "2024-12" },
-          holdLargeMoves: false,
           fetch: api.fetch,
         },
         db

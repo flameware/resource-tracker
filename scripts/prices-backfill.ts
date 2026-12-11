@@ -84,7 +84,6 @@ async function main() {
           {
             apiKey: process.env.DATA_GO_KR_SERVICE_KEY,
             months,
-            holdLargeMoves: false,
           },
           db
         )
