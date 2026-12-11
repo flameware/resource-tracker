@@ -134,4 +134,28 @@ describe("fetchImportUnitValues", () => {
     await expect(run).rejects.toThrow(message)
     await expect(run).rejects.not.toThrow(KEY)
   })
+  it("동시에 여러 요청을 보내면 429로 막히므로 한 번에 하나씩 부른다", async () => {
+    const api = fakeApi([["2026.01", "CN", 65_000, 50]])
+    let inFlight = 0
+    const oneAtATime = (async (input: string | URL | Request) => {
+      if (inFlight > 0)
+        return new Response("Too Many Requests", { status: 429 })
+      inFlight++
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 1))
+        return await api.fetch(input)
+      } finally {
+        inFlight--
+      }
+    }) as typeof globalThis.fetch
+
+    const values = await fetchImportUnitValues(
+      "8112923000",
+      { from: "2026-01", to: "2026-11" },
+      KEY,
+      oneAtATime
+    )
+
+    expect(values).toEqual([{ month: "2026-01-01", value: 1300 }])
+  })
 })

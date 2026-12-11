@@ -125,12 +125,14 @@ async function fetchImports(
   const response = await fetchImpl(
     `${CUSTOMS_KR_API}?serviceKey=${apiKey}&${params}`
   )
+  const body = await response.text()
   if (!response.ok) {
+    const reason = text(body, "errMsg") ?? "no error message"
     throw new CustomsKrError(
-      `customs API ${hsCode} ${country} returned ${response.status}`
+      `customs API ${hsCode} ${country} returned ${response.status}: ${reason}`
     )
   }
-  return parseImports(await response.text())
+  return parseImports(body)
 }
 
 function unitValues(imports: readonly MonthlyImport[]): MonthlyValue[] {
@@ -152,15 +154,14 @@ export async function fetchImportUnitValues(
   apiKey: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<MonthlyValue[]> {
-  // 기간은 차례로, 한 기간 안의 나라는 한꺼번에 받는다.
+  // 동시에 부르면 게이트웨이가 429로 막는다. 한 번에 하나씩 부른다.
   const imports: MonthlyImport[] = []
   for (const window of windows(range)) {
-    const byCountry = await Promise.all(
-      IMPORT_COUNTRIES.map((country) =>
-        fetchImports(hsCode, country, window, apiKey, fetchImpl)
+    for (const country of IMPORT_COUNTRIES) {
+      imports.push(
+        ...(await fetchImports(hsCode, country, window, apiKey, fetchImpl))
       )
-    )
-    imports.push(...byCountry.flat())
+    }
   }
   return unitValues(imports)
 }
