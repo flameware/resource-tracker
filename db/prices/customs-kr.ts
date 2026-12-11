@@ -5,6 +5,7 @@ import {
   fetchImportUnitValues,
   type MonthRange,
 } from "@/lib/prices/customs-kr"
+import type { MonthlyValue } from "@/lib/prices/observations"
 
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
@@ -27,13 +28,15 @@ export class CustomsKrKeyMissingError extends CustomsKrError {
 export type CustomsKrImportOptions = {
   apiKey: string | undefined
   months: MonthRange
-  holdLargeMoves: boolean
   fetch?: typeof fetch
 }
 
 /**
  * 관세청에 연결된 자원의 기간 안 월 수입 단가를 넣는다. 출처가 갱신일을 밝히지 않아 매번 기간 전체를 다시 받아
  * 정정된 자동 값을 덮어쓴다. 기준선 미만이라 값이 없는 달은 건드리지 않는다.
+ *
+ * 수입 단가는 물량과 품위에 따라 달마다 크게 출렁이므로 50% 급변 보류를 쓰지 않는다. 소량 샘플 달은
+ * 수입량 기준선이 거른다.
  */
 export async function importCustomsKr(
   options: CustomsKrImportOptions,
@@ -51,14 +54,20 @@ export async function importCustomsKr(
     .from(schema.resources)
     .where(eq(schema.resources.priceSource, "customs_kr"))
 
+  // 네오디뮴·프라세오디뮴처럼 같은 HS 코드를 쓰는 자원은 한 번만 받는다.
+  const bySeries = new Map<string, MonthlyValue[]>()
   const observations: PriceObservation[] = []
   for (const r of linked) {
-    const values = await fetchImportUnitValues(
-      r.series!,
-      months,
-      apiKey,
-      options.fetch
-    )
+    let values = bySeries.get(r.series!)
+    if (!values) {
+      values = await fetchImportUnitValues(
+        r.series!,
+        months,
+        apiKey,
+        options.fetch
+      )
+      bySeries.set(r.series!, values)
+    }
     for (const { month, value } of values) {
       observations.push({
         resourceId: r.id,
@@ -70,7 +79,7 @@ export async function importCustomsKr(
 
   const result = await applyPrices(
     observations,
-    { source: "customs_kr", holdLargeMoves: options.holdLargeMoves },
+    { source: "customs_kr", holdLargeMoves: false },
     db
   )
   return {

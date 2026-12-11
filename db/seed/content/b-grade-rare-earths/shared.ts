@@ -129,6 +129,12 @@ export const RARE_EARTH_SOURCES = [
   "포스코그룹 뉴스룸(2026-05-22): 포스코인터내셔널·ReElement 미국 희토류 분리정제 합작(Nd·Pr·Dy·Tb 산화물, 2028년 양산 목표) — https://newsroom.posco.com/kr/?p=130257",
 ] as const
 
+// 네오디뮴·프라세오디뮴 차트는 같은 금속 영구자석 수입 단가다.
+export const NDPR_SOURCES = [
+  ...RARE_EARTH_SOURCES,
+  '한국 금속 영구자석 수입 단가·수입처: 관세청 수출입무역통계, 공공데이터포털 "관세청_품목별 국가별 수출입실적(GW)" HS 8505119000 — https://www.data.go.kr/data/15100475/openapi.do',
+] as const
+
 export const HEAVY_RARE_EARTH_SOURCES = [
   ...RARE_EARTH_SOURCES,
   "중희토류 가격·수입처·분리 현황: USGS, Mineral Commodity Summaries 2026: Rare Earths (Heavy) — https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-rare-earths-heavy.pdf",

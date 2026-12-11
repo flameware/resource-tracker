@@ -15,18 +15,30 @@ beforeEach(async () => {
   await seedElements(db)
 })
 
-/** 요청의 국가에 맞는 행만 돌려준다(기간은 무시). 부른 주소를 남긴다. */
-function fakeApi(rows: readonly ImportRow[]) {
+/**
+ * HS 코드별 수입 행을 갖고 요청의 HS 코드 행을 모두 돌려준다(기간은 무시). 행 배열만 주면 갈륨 행이다.
+ * 부른 주소를 남긴다.
+ */
+function fakeApi(
+  rows: readonly ImportRow[] | Record<string, readonly ImportRow[]>
+) {
+  const byCode: Record<string, readonly ImportRow[]> = Array.isArray(rows)
+    ? { "8112923000": rows as readonly ImportRow[] }
+    : (rows as Record<string, readonly ImportRow[]>)
   const requests: string[] = []
   const fetch = async (input: string | URL | Request) => {
     requests.push(String(input))
-    const country = new URL(String(input)).searchParams.get("cntyCd")
-    return new Response(nitemtradeXml(rows.filter((r) => r[1] === country)))
+    const hsCode = new URL(String(input)).searchParams.get("hsSgn")!
+    return new Response(nitemtradeXml(byCode[hsCode] ?? []))
   }
   return { fetch: fetch as typeof globalThis.fetch, requests }
 }
 
 async function galliumPrices() {
+  return pricesOf("Ga")
+}
+
+async function pricesOf(symbol: string) {
   return db
     .select({
       month: schema.prices.month,
@@ -40,7 +52,7 @@ async function galliumPrices() {
       schema.resources,
       eq(schema.resources.id, schema.prices.resourceId)
     )
-    .where(eq(schema.resources.symbol, "Ga"))
+    .where(eq(schema.resources.symbol, symbol))
     .orderBy(asc(schema.prices.month))
 }
 
@@ -59,7 +71,6 @@ describe("importCustomsKr", () => {
       {
         apiKey: "key",
         months: { from: "2024-01", to: "2024-12" },
-        holdLargeMoves: false,
         fetch: api.fetch,
       },
       db
@@ -72,9 +83,41 @@ describe("importCustomsKr", () => {
       // (129,070 + 661) ÷ 301
       { month: "2024-11-01", value: 431, ...auto },
     ])
-    expect(api.requests.every((url) => url.includes("hsSgn=8112923000"))).toBe(
+    expect(api.requests.some((url) => url.includes("hsSgn=8112923000"))).toBe(
       true
     )
+  })
+
+  it("로듐은 kg당 단가를 troy oz 단가로 바꿔 넣고, 같은 자석 단가는 한 번만 받아 네오디뮴·프라세오디뮴에 함께 넣는다", async () => {
+    const api = fakeApi({
+      "7110310000": [["2026.11", "ZA", 11_600_000, 40]],
+      "8505119000": [
+        ["2026.11", "CN", 50_000_000, 800_000],
+        ["2026.11", "JP", 12_750_000, 200_000],
+      ],
+    })
+
+    await importCustomsKr(
+      {
+        apiKey: "key",
+        months: { from: "2026-01", to: "2026-11" },
+        fetch: api.fetch,
+      },
+      db
+    )
+
+    // 290,000 USD/kg × 0.0311034768 kg/troy oz
+    expect(await pricesOf("Rh")).toEqual([
+      { month: "2026-11-01", value: expect.closeTo(9020.008, 3), ...auto },
+    ])
+    // 62,750,000 ÷ 1,000,000
+    const magnet = [{ month: "2026-11-01", value: 62.75, ...auto }]
+    expect(await pricesOf("Nd")).toEqual(magnet)
+    expect(await pricesOf("Pr")).toEqual(magnet)
+    const magnetRequests = api.requests.filter((url) =>
+      url.includes("hsSgn=8505119000")
+    )
+    expect(magnetRequests).toHaveLength(1)
   })
 
   it("다시 받은 최근 달 값이 정정됐으면 자동 값을 덮어쓴다", async () => {
@@ -83,7 +126,6 @@ describe("importCustomsKr", () => {
       {
         apiKey: "key",
         months,
-        holdLargeMoves: false,
         fetch: fakeApi([["2024.10", "CN", 785_380, 2000]]).fetch,
       },
       db
@@ -93,7 +135,6 @@ describe("importCustomsKr", () => {
       {
         apiKey: "key",
         months,
-        holdLargeMoves: true,
         fetch: fakeApi([["2024.10", "CN", 800_000, 2000]]).fetch,
       },
       db
@@ -111,7 +152,6 @@ describe("importCustomsKr", () => {
         {
           apiKey: undefined,
           months: { from: "2024-01", to: "2024-12" },
-          holdLargeMoves: false,
           fetch: api.fetch,
         },
         db

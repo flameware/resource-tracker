@@ -8,7 +8,7 @@
  *   - FRED: 시리즈 `last_updated`가 같으면 관측값을 받지 않는다.
  *   - IMF: 파일 안에 갱신일이 없어 Last-Modified 날짜를 갱신일로 쓴다. 조건부 GET이 304면 내려받지 않는다.
  *   - 관세청: 갱신일이 없고 최근 달이 정정되므로 매번 전월까지 최근 12개월을 다시 받는다. 키가 없으면 건너뛴다.
- * - 새 달에는 50% 급변 보류 규칙을 켠다(과거 적재는 끈다, #15).
+ * - 새 달에는 50% 급변 보류 규칙을 켠다(과거 적재는 끈다, #15). 관세청 수입 단가는 늘 끈다.
  * - 한 출처의 실패는 `failed`로 남기고 다음 출처로 넘어간다.
  * - 값이 바뀌면 홈과 그 자원의 상세 페이지(비원소면 비원소 탭도)만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
  *   던지므로 호출자가 넘긴다.
@@ -81,7 +81,6 @@ export async function collectPrices(
           {
             apiKey: options.customsKrApiKey,
             months: recentMonths(options.now ?? new Date()),
-            holdLargeMoves: true,
             fetch: f,
           },
           db

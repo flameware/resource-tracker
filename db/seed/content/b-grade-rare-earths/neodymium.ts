@@ -2,8 +2,8 @@ import type { ContentSeed } from "../types"
 import {
   MAGNET_RARE_EARTH_USAGE,
   NDPR_EXPOSURES,
+  NDPR_SOURCES,
   RARE_EARTH_MINE_PRODUCTION,
-  RARE_EARTH_SOURCES,
 } from "./shared"
 
 export const neodymium: ContentSeed = {
@@ -15,10 +15,10 @@ export const neodymium: ContentSeed = {
     "중국의 채굴·제련 쿼터와 수출 통제: 2025년 10월 넓힌 통제는 11월 1년 유예됐다(USGS)",
     "영구자석 수요: 2024년 자석용 희토류 수요의 60%가 영구자석이고 전기차·풍력이 늘린다(IEA)",
     "중국 밖 공급망 지원: 미 국방부가 MP Materials의 NdPr에 kg당 110달러 최저가격을 10년 약정했다(2025-07)",
-    "프라세오디뮴과 섞은 NdPr 산화물로 거래돼 두 원소 값이 함께 움직인다(2025년 평균 Nd 73, Pr 74달러/kg, USGS)",
+    "자석 값으로 본다: 차트는 산화물이 아니라 한국의 금속 영구자석 수입 단가(2025년 kg당 약 43달러, 93%가 중국산)라 희토류 값에 가공비가 더해져 산화물보다 덜 출렁인다(관세청)",
   ],
   production: RARE_EARTH_MINE_PRODUCTION,
   usage: MAGNET_RARE_EARTH_USAGE,
   exposures: NDPR_EXPOSURES,
-  sources: RARE_EARTH_SOURCES,
+  sources: NDPR_SOURCES,
 }

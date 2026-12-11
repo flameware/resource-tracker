@@ -10,7 +10,7 @@ import {
 
 const KEY = "abc%2Bdef%3D%3D"
 
-/** 국가별 수입 행을 갖고, 요청의 국가·기간에 맞는 행만 돌려준다. 부른 주소를 남긴다. */
+/** 국가별 수입 행을 갖고, 요청 기간에 드는 모든 나라의 행을 돌려준다. 부른 주소를 남긴다. */
 function fakeApi(rows: readonly ImportRow[]) {
   const requests: string[] = []
   const fetch = async (input: string | URL | Request) => {
@@ -19,10 +19,8 @@ function fakeApi(rows: readonly ImportRow[]) {
     const q = url.searchParams
     const yymm = (year: string) => year.replace(".", "")
     const served = rows.filter(
-      ([year, country]) =>
-        country === q.get("cntyCd") &&
-        yymm(year) >= q.get("strtYymm")! &&
-        yymm(year) <= q.get("endYymm")!
+      ([year]) =>
+        yymm(year) >= q.get("strtYymm")! && yymm(year) <= q.get("endYymm")!
     )
     return new Response(nitemtradeXml(served), {
       headers: { "content-type": "application/xml;charset=UTF-8" },
@@ -53,7 +51,7 @@ describe("fetchImportUnitValues", () => {
       { month: "2024-10-01", value: expect.closeTo(494.256, 3) },
     ])
   })
-  it("월 수입량 합이 50kg 미만인 달은 소량 샘플 단가라 값을 내지 않는다", async () => {
+  it("갈륨은 월 수입량 합이 50kg 미만인 달은 소량 샘플 단가라 값을 내지 않는다", async () => {
     const api = fakeApi([
       // 2026년 1월: 두 나라 합이 50kg이라 남는다.
       ["2026.01", "CN", 45_000, 30],
@@ -74,7 +72,32 @@ describe("fetchImportUnitValues", () => {
 
     expect(values).toEqual([{ month: "2026-01-01", value: 1300 }])
   })
-  it("1년이 넘는 기간은 12개월씩 나눠 나라마다 받고, Encoding 키를 다시 인코딩하지 않는다", async () => {
+  it("수입량 기준선은 시리즈마다 다르다: 로듐은 월 40kg도 값을 낸다", async () => {
+    const api = fakeApi([["2026.11", "ZA", 11_600_000, 40]])
+
+    const values = await fetchImportUnitValues(
+      "7110310000",
+      { from: "2026-11", to: "2026-11" },
+      KEY,
+      api.fetch
+    )
+
+    expect(values).toEqual([{ month: "2026-11-01", value: 290_000 }])
+  })
+  it("기준선이 정해지지 않은 HS 코드는 부르지 않고 에러를 던진다", async () => {
+    const api = fakeApi([])
+
+    await expect(
+      fetchImportUnitValues(
+        "9999999999",
+        { from: "2026-01", to: "2026-11" },
+        KEY,
+        api.fetch
+      )
+    ).rejects.toThrow(/9999999999/)
+    expect(api.requests).toEqual([])
+  })
+  it("1년이 넘는 기간은 12개월씩 나눠 국가 코드 없이 한 번씩 받고, Encoding 키를 다시 인코딩하지 않는다", async () => {
     const api = fakeApi([
       ["2024.03", "CN", 22_000, 100],
       ["2025.02", "CN", 23_000, 100],
@@ -91,7 +114,6 @@ describe("fetchImportUnitValues", () => {
 
     expect(values.map((v) => v.value)).toEqual([220, 230, 240, 250])
     const windows = api.requests
-      .filter((url) => url.includes("cntyCd=CN"))
       .map((url) => new URL(url).searchParams)
       .map((q) => [q.get("strtYymm"), q.get("endYymm")])
     expect(windows).toEqual([
@@ -101,6 +123,7 @@ describe("fetchImportUnitValues", () => {
     for (const url of api.requests) {
       expect(url).toContain(`serviceKey=${KEY}&`)
       expect(url).toContain("hsSgn=8112923000")
+      expect(url).not.toContain("cntyCd")
     }
   })
   it.each([

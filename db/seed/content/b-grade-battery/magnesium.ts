@@ -7,10 +7,10 @@ export const magnesium: ContentSeed = {
   summary:
     "구조용 금속 중 가장 가벼운 금속. 자동차 부품 주조와 알루미늄 합금에 쓰고, 중국이 생산의 86%를 맡는다",
   priceDrivers: [
-    "중국 생산: 세계 제련 생산의 86%를 차지해 중국 공장의 정비·감산이 유럽 가격을 움직인다(USGS)",
+    "중국 생산: 세계 제련 생산의 86%를 차지해 중국 공장의 정비·감산이 수출 가격을 움직인다(USGS)",
     "자동차 경량화 수요: 다이캐스팅 부품이 가장 큰 쓰임이다",
     "알루미늄 합금 생산과 재활용 마그네슘의 대체",
-    "미국의 유일한 제련소 생산 중단(2022년)과 수입 의존",
+    "한국은 전량 수입: 2025년 마그네슘 괴 수입량의 99.9%가 중국산이라 차트의 한국 수입 단가는 중국 수출 가격을 따른다(관세청)",
   ],
   production: {
     year: 2025,
@@ -56,5 +56,6 @@ export const magnesium: ContentSeed = {
   ],
   sources: [
     "USGS, Mineral Commodity Summaries 2026: Magnesium Metal — https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-magnesium-metal.pdf",
+    '한국 수입 단가·수입처: 관세청 수출입무역통계, 공공데이터포털 "관세청_품목별 국가별 수출입실적(GW)" HS 8104110000 — https://www.data.go.kr/data/15100475/openapi.do',
   ],
 }
