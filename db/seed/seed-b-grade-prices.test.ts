@@ -77,9 +77,8 @@ describe("seedBGradePrices", () => {
     await seedBGradePrices(db)
 
     const lithium = await getPriceHistory("lithium", db)
-    // USGS 리튬 장: 배터리급 탄산리튬 연평균, 달러/톤(2020년은 MCS 2025, 나머지는 MCS 2026)
+    // USGS 리튬 장: 배터리급 탄산리튬 연평균, 달러/톤(MCS 2026). 2020년은 판마다 실질가격 기준이 달라 넣지 않는다.
     expect(lithium?.points).toEqual([
-      { month: "2020-12-01", value: 10_100 },
       { month: "2021-12-01", value: 11_700 },
       { month: "2022-12-01", value: 63_700 },
       { month: "2023-12-01", value: 39_000 },
