@@ -186,6 +186,7 @@ export type PricingSeed = {
 const pinkSheet = (priceSeries: string) =>
   ({ priceSource: "pink_sheet", priceSeries }) as const
 const TROY_OZ_KG = 0.0311034768
+const LB_KG = 0.45359237
 const LME = { benchmarkLabel: "LME 현물", tradeUnit: "mt", kgPerUnit: 1000 }
 const LONDON = {
   benchmarkLabel: "런던 고시 가격",
@@ -236,19 +237,91 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     priceSource: "fred",
     priceSeries: "PURANUSDM",
   },
-  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력)
-  Pd: { grade: "B", tradeUnit: "troy oz", kgPerUnit: TROY_OZ_KG },
-  Rh: { grade: "B", tradeUnit: "troy oz", kgPerUnit: TROY_OZ_KG },
-  Li: { grade: "B" },
-  Co: { grade: "B" },
-  Ga: { grade: "B" },
-  Mo: { grade: "B" },
-  Mn: { grade: "B" },
-  W: { grade: "B" },
-  Mg: { grade: "B" },
-  Si: { grade: "B" },
-  Pr: { grade: "B" },
-  Nd: { grade: "B" },
-  Tb: { grade: "B" },
-  Dy: { grade: "B" },
+  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
+  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
+  Pd: {
+    grade: "B",
+    benchmarkLabel: "미국 Engelhard 미가공 금속",
+    tradeUnit: "troy oz",
+    kgPerUnit: TROY_OZ_KG,
+  },
+  Rh: {
+    grade: "B",
+    benchmarkLabel: "미국 Engelhard 미가공 금속",
+    tradeUnit: "troy oz",
+    kgPerUnit: TROY_OZ_KG,
+  },
+  Co: {
+    grade: "B",
+    benchmarkLabel: "미국 현물 코발트 캐소드",
+    tradeUnit: "lb",
+    kgPerUnit: LB_KG,
+  },
+  Ga: {
+    grade: "B",
+    benchmarkLabel: "미국 갈륨 금속 수입 단가",
+    tradeUnit: "kg",
+    kgPerUnit: 1,
+  },
+  Mg: {
+    grade: "B",
+    benchmarkLabel: "미국 현물 마그네슘 금속",
+    tradeUnit: "lb",
+    kgPerUnit: LB_KG,
+  },
+  Si: {
+    grade: "B",
+    benchmarkLabel: "미국 규소 금속 수입가",
+    tradeUnit: "lb",
+    kgPerUnit: LB_KG,
+  },
+  // B등급, 대리 가격(kg당 가격 없음)
+  Li: {
+    grade: "B",
+    benchmarkLabel: "미국 탄산리튬 배터리급",
+    proxyLabel: "탄산리튬(배터리급)",
+    tradeUnit: "mt",
+  },
+  Mn: {
+    grade: "B",
+    benchmarkLabel: "망간광석 중국 도착가(망간 함량 기준)",
+    proxyLabel: "망간광석(Mn 44%)",
+    tradeUnit: "mtu",
+  },
+  Mo: {
+    grade: "B",
+    benchmarkLabel: "미국 산화몰리브덴(Mo 57%)",
+    proxyLabel: "산화몰리브덴(MoO3)",
+    tradeUnit: "kg",
+  },
+  W: {
+    grade: "B",
+    benchmarkLabel: "텅스텐 정광 로테르담 창고 인도가",
+    proxyLabel: "텅스텐 정광(WO3 기준)",
+    tradeUnit: "dmtu",
+  },
+  Pr: {
+    grade: "B",
+    benchmarkLabel: "산화프라세오디뮴 99.99% FOB",
+    proxyLabel: "산화프라세오디뮴",
+    tradeUnit: "kg",
+  },
+  Nd: {
+    grade: "B",
+    benchmarkLabel: "산화네오디뮴 99.5% FOB",
+    proxyLabel: "산화네오디뮴",
+    tradeUnit: "kg",
+  },
+  Tb: {
+    grade: "B",
+    benchmarkLabel: "산화테르븀 99.99% FOB",
+    proxyLabel: "산화테르븀",
+    tradeUnit: "kg",
+  },
+  Dy: {
+    grade: "B",
+    benchmarkLabel: "산화디스프로슘 99.5% FOB",
+    proxyLabel: "산화디스프로슘",
+    tradeUnit: "kg",
+  },
 }
