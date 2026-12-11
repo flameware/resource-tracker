@@ -262,6 +262,29 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     ...imf("PLMMODY"),
     priceDivisor: 1000,
   },
+  // IMF 코드가 없는 열이라 설명으로 찾는다. 실제 파일의 설명은 "≥99%"가 "=99%"로 들어 있다.
+  // 세 금속 모두 USD/t다. 리튬은 탄산리튬, 망간은 광석 대신 금속 가격으로 바꿨다(#51).
+  Li: {
+    grade: "A",
+    benchmarkLabel: "리튬 금속(배터리급)",
+    tradeUnit: "mt",
+    kgPerUnit: 1000,
+    ...imf("Lithium Metal =99%, Battery Grade"),
+  },
+  Mn: {
+    grade: "A",
+    benchmarkLabel: "전해 망간 금속 북서유럽 도착가",
+    tradeUnit: "mt",
+    kgPerUnit: 1000,
+    ...imf("Manganese Electro CIF NWE (US$/MT)"),
+  },
+  Si: {
+    grade: "A",
+    benchmarkLabel: "규소 금속 북서유럽 도착가",
+    tradeUnit: "mt",
+    kgPerUnit: 1000,
+    ...imf("Silicon Lumps CIF NWE (US$/MT)"),
+  },
   // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
   // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
   Rh: {
@@ -282,25 +305,7 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     tradeUnit: "lb",
     kgPerUnit: LB_KG,
   },
-  Si: {
-    grade: "B",
-    benchmarkLabel: "미국 규소 금속 수입가",
-    tradeUnit: "lb",
-    kgPerUnit: LB_KG,
-  },
   // B등급, 대리 가격(kg당 가격 없음)
-  Li: {
-    grade: "B",
-    benchmarkLabel: "미국 탄산리튬 배터리급",
-    proxyLabel: "탄산리튬(배터리급)",
-    tradeUnit: "mt",
-  },
-  Mn: {
-    grade: "B",
-    benchmarkLabel: "망간광석 중국 도착가(망간 함량 기준)",
-    proxyLabel: "망간광석(Mn 44%)",
-    tradeUnit: "mtu",
-  },
   W: {
     grade: "B",
     benchmarkLabel: "텅스텐 정광 로테르담 창고 인도가",

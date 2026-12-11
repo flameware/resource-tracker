@@ -23,6 +23,11 @@ export const IMF_COLUMNS = {
       "Molybdenum, 57 to 63% purity contained in roasted molybdenum concentrate, LME spot price, USD/ton",
   },
   lithium: { code: null, description: "Lithium Metal =99%, Battery Grade" },
+  manganese: {
+    code: null,
+    description: "Manganese Electro CIF NWE (US$/MT)",
+  },
+  silicon: { code: null, description: "Silicon Lumps CIF NWE (US$/MT)" },
 } as const satisfies Record<string, ImfColumn>
 
 export function externalSheet(

@@ -271,12 +271,15 @@ describe("A등급 콘텐츠 초안", () => {
     "Cu",
     "Fe",
     "K",
+    "Li",
+    "Mn",
     "Mo",
     "Ni",
     "P",
     "Pb",
     "Pd",
     "Pt",
+    "Si",
     "Sn",
     "U",
     "Zn",
@@ -291,7 +294,7 @@ describe("A등급 콘텐츠 초안", () => {
   ]
   const label = (c: ContentSeed) => c.symbol ?? c.slug
 
-  it("A등급 원소 콘텐츠 파일은 정확히 16개 자원에 하나씩 있다", () => {
+  it("A등급 원소 콘텐츠 파일은 정확히 19개 자원에 하나씩 있다", () => {
     const symbols = CONTENT.flatMap((c) => (c.symbol ? [c.symbol] : []))
     const aGrade = symbols.filter((s) => ELEMENT_PRICING[s]?.grade === "A")
     expect(aGrade.sort()).toEqual(ELEMENTS)

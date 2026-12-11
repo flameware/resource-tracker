@@ -89,8 +89,8 @@ describe("PeriodicTable", () => {
       tone: "none",
       level: "0",
     })
-    expect(found.find((l) => l.href === "/resources/lithium")).toMatchObject({
-      label: "리튬 Li, 원자번호 3, B등급, 5년 변동률 없음",
+    expect(found.find((l) => l.href === "/resources/gallium")).toMatchObject({
+      label: "갈륨 Ga, 원자번호 31, B등급, 5년 변동률 없음",
       tone: "none",
     })
   })

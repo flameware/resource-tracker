@@ -73,10 +73,16 @@ function serveFile(source: SourceFile, init?: RequestInit): Response {
   })
 }
 
-/** IMF의 코발트·팔라듐·몰리브덴 열. 몰리브덴은 톤당 값이다. */
+/** IMF의 코발트·팔라듐·몰리브덴 열과 값이 비어 있는 리튬·망간·규소 열. 몰리브덴은 톤당 값이다. */
 function imfFile(rows: [month: string, co: number, pd: number, mo: number][]) {
-  const { cobalt, palladium, molybdenum } = IMF_COLUMNS
-  return imfWorkbook(externalSheet([cobalt, palladium, molybdenum], rows))
+  const { cobalt, palladium, molybdenum, lithium, manganese, silicon } =
+    IMF_COLUMNS
+  return imfWorkbook(
+    externalSheet(
+      [cobalt, palladium, molybdenum, lithium, manganese, silicon],
+      rows.map((row) => [...row, null, null, null])
+    )
+  )
 }
 
 /** Pink Sheet 페이지·파일, FRED API, IMF 파일을 흉내 낸다. 없는 출처는 503이다. 부른 주소를 남긴다. */
