@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 
+import { ResourceAdminProvider } from "@/components/resource-admin"
 import { ResourceDetailView } from "@/components/resource-detail"
 import { getPriceHistory } from "@/db/queries/prices"
 import { getResource, listResourceSlugs } from "@/db/queries/resources"
@@ -37,7 +38,9 @@ export default async function ResourcePage({ params }: Props) {
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col px-4 py-6 sm:px-6">
-      <ResourceDetailView resource={resource} prices={prices} />
+      <ResourceAdminProvider slug={slug}>
+        <ResourceDetailView resource={resource} prices={prices} />
+      </ResourceAdminProvider>
     </main>
   )
 }

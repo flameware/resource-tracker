@@ -13,7 +13,7 @@ import { changeTone, type HeatTone } from "@/lib/prices/heatmap"
 
 import { PriceChart } from "./price-chart"
 
-const TONE_TEXT: Record<HeatTone, string> = {
+export const TONE_TEXT: Record<HeatTone, string> = {
   up: "text-up",
   down: "text-down",
   flat: "text-muted-foreground",
