@@ -10,6 +10,7 @@ import * as schema from "@/db/schema"
 import { seedElements } from "@/db/seed/seed-elements"
 import { createTestDb, type TestDb } from "@/db/test-db"
 
+import { ResourceAdminProvider } from "./resource-admin"
 import { ResourceDetailView } from "./resource-detail"
 
 let db: TestDb
@@ -160,6 +161,20 @@ describe("자원 상세", () => {
     }
     expect(html).not.toContain("투자 대상이 아닌 이유")
     expect(html).toContain("데이터 기준일")
+  })
+
+  it("정적으로 만든 화면에는 관심 자원 버튼이 없다", async () => {
+    const resource = (await getResource("copper", db))!
+    const html = renderToStaticMarkup(
+      <ResourceAdminProvider slug="copper">
+        <ResourceDetailView
+          resource={resource}
+          prices={await getPriceHistory("copper", db)}
+        />
+      </ResourceAdminProvider>
+    )
+    expect(html).not.toContain("관심 자원")
+    expect(html).not.toContain("aria-pressed")
   })
 
   it("주 카테고리를 먼저, 굵게 보여준다", async () => {
