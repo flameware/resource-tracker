@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import type { WatchedResource } from "@/db/admin/watchlist"
 import { TONE_TEXT } from "@/components/price-section"
+import { resourceHref } from "@/lib/elements"
 import { CHANGE_PERIODS } from "@/lib/prices/change-rate"
 import { formatChange, formatMonth } from "@/lib/prices/format"
 import { changeTone } from "@/lib/prices/heatmap"
@@ -40,7 +41,7 @@ export function WatchlistTable({
             <tr key={slug} className="border-b last:border-0">
               <td className="py-2 pr-4">
                 <Link
-                  href={`/resources/${slug}`}
+                  href={resourceHref(slug)}
                   className="font-medium underline-offset-2 hover:underline"
                 >
                   {nameKo}
