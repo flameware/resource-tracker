@@ -7,6 +7,7 @@ import { applyPrices } from "@/db/prices/apply-prices"
 import { getPriceHistory } from "@/db/queries/prices"
 import { getResource, listResourceSlugs } from "@/db/queries/resources"
 import * as schema from "@/db/schema"
+import { annualPriceSource } from "@/db/seed/seed-b-grade-prices"
 import { seedElements } from "@/db/seed/seed-elements"
 import { createTestDb, type TestDb } from "@/db/test-db"
 
@@ -33,6 +34,15 @@ beforeAll(async () => {
       { resourceId: id("Fe"), month: "2026-11-01", value: 90.6 },
     ],
     { source: "pink_sheet", holdLargeMoves: false },
+    db
+  )
+  const [cobalt] = await db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(eq(schema.resources.symbol, "Co"))
+  await applyPrices(
+    [{ resourceId: cobalt!.id, month: "2025-12-01", value: 16 }],
+    { source: annualPriceSource(2025), holdLargeMoves: false },
     db
   )
   await seedCopperStudy(id("Cu"))
@@ -215,6 +225,17 @@ describe("자원 상세", () => {
     expect(page).toContain("World Bank Commodity Price Data (The Pink Sheet)")
     expect(page).toContain("CC BY 4.0")
     expect(page).not.toContain("아직 없음")
+  })
+
+  it("월 가격은 월평균, 연평균으로 넣은 가격은 연평균이라고 밝힌다", async () => {
+    const monthly = text(await render("copper"))
+    expect(monthly).toContain("기준 2026년 11월 월평균")
+    expect(monthly).toContain("월평균 가격")
+
+    const annual = text(await render("cobalt"))
+    expect(annual).toContain("기준 2025년 12월 연평균")
+    expect(annual).toContain("연평균 가격")
+    expect(annual).not.toContain("월평균")
   })
 
   it("비교 값이 없는 변동률은 비워 둔다", async () => {

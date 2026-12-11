@@ -3,7 +3,12 @@ import { cn } from "cn"
 import type { PriceHistory } from "@/db/queries/prices"
 import type { ResourceDetail } from "@/db/queries/resources"
 import { CHANGE_PERIODS } from "@/lib/prices/change-rate"
-import { formatChange, formatMonth, formatUsd } from "@/lib/prices/format"
+import {
+  formatChange,
+  formatMonth,
+  formatUsd,
+  priceBasis,
+} from "@/lib/prices/format"
 import { changeTone, type HeatTone } from "@/lib/prices/heatmap"
 
 import { PriceChart } from "./price-chart"
@@ -25,6 +30,7 @@ export function PriceSection({
   const { latest, rates } = prices.summary
   if (!latest) return null
   const kgPrice = resource.kgPerUnit && latest.value / resource.kgPerUnit
+  const basis = priceBasis(prices.source)
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,10 +88,16 @@ export function PriceSection({
           </>
         )}
         <dt className="text-muted-foreground">기준</dt>
-        <dd>{formatMonth(latest.month)} 월평균</dd>
+        <dd>
+          {formatMonth(latest.month)} {basis}
+        </dd>
       </dl>
 
-      <PriceChart points={prices.points} unit={resource.tradeUnit} />
+      <PriceChart
+        points={prices.points}
+        unit={resource.tradeUnit}
+        basis={basis}
+      />
     </div>
   )
 }
