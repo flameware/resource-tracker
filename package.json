@@ -16,11 +16,14 @@
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:dev": "pglite-server --db=.pglite --port=54329 --max-connections=8",
     "db:seed": "tsx scripts/db-seed.ts",
-    "prices:backfill": "tsx scripts/prices-backfill.ts"
+    "db:seed:content": "tsx scripts/db-seed-content.ts",
+    "prices:backfill": "tsx scripts/prices-backfill.ts",
+    "admin:create": "tsx scripts/admin-create.ts"
   },
   "dependencies": {
     "@ui-sdk/core": "^0.1.0-beta.25",
     "@ui-sdk/react": "^0.1.0-beta.25",
+    "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",

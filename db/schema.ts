@@ -400,3 +400,77 @@ export const fetchLogs = pgTable(
     check("fetch_logs_outcome_valid", oneOf("outcome", FETCH_OUTCOMES)),
   ]
 )
+
+// Better Auth 테이블은 어댑터가 기본 이름(단수 테이블명, 문자열 id)으로 찾는다. `updated_at`은
+// Better Auth가 직접 채우므로 `updatedAt()`(`$onUpdate`)를 쓰지 않는다.
+const authUpdatedAt = () =>
+  timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: createdAt(),
+  updatedAt: authUpdatedAt(),
+})
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+    updatedAt: authUpdatedAt(),
+  },
+  (t) => [index("session_user_id_idx").on(t.userId)]
+)
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: createdAt(),
+    updatedAt: authUpdatedAt(),
+  },
+  (t) => [
+    index("account_user_id_idx").on(t.userId),
+    uniqueIndex("account_provider_account_idx").on(t.providerId, t.accountId),
+  ]
+)
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: authUpdatedAt(),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)]
+)

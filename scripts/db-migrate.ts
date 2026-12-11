@@ -10,14 +10,14 @@
  *
  * `.env.local`을 읽되, 이미 설정된 환경변수가 우선한다.
  */
-import { existsSync } from 'node:fs'
+import { existsSync } from "node:fs"
 
-import { sql } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/node-postgres'
-import { migrate } from 'drizzle-orm/node-postgres/migrator'
-import { Pool } from 'pg'
+import { sql } from "drizzle-orm"
+import { drizzle } from "drizzle-orm/node-postgres"
+import { migrate } from "drizzle-orm/node-postgres/migrator"
+import { Pool } from "pg"
 
-import { pgConnection } from '../db/connection'
+import { pgConnection } from "../db/connection"
 
 async function appliedCount(db: ReturnType<typeof drizzle>): Promise<number> {
   // 존재 확인과 개수 세기를 한 쿼리에 넣으면 안 된다. Postgres는 실행 전에 구문 분석 단계에서
@@ -33,11 +33,13 @@ async function appliedCount(db: ReturnType<typeof drizzle>): Promise<number> {
 }
 
 async function main() {
-  if (existsSync('.env.local')) process.loadEnvFile('.env.local')
+  if (existsSync(".env.local")) process.loadEnvFile(".env.local")
   const url = process.env.DATABASE_URL
-  if (!url) throw new Error('DATABASE_URL is not set')
-  if (!existsSync('./drizzle/meta/_journal.json')) {
-    process.stdout.write('마이그레이션: drizzle/에 아직 없음 (npm run db:generate로 만든다)\n')
+  if (!url) throw new Error("DATABASE_URL is not set")
+  if (!existsSync("./drizzle/meta/_journal.json")) {
+    process.stdout.write(
+      "마이그레이션: drizzle/에 아직 없음 (npm run db:generate로 만든다)\n"
+    )
     return
   }
 
@@ -45,9 +47,11 @@ async function main() {
   try {
     const db = drizzle(pool)
     const before = await appliedCount(db)
-    await migrate(db, { migrationsFolder: './drizzle' })
+    await migrate(db, { migrationsFolder: "./drizzle" })
     const after = await appliedCount(db)
-    process.stdout.write(`마이그레이션: ${after - before}개 적용 (기록 ${after}개)\n`)
+    process.stdout.write(
+      `마이그레이션: ${after - before}개 적용 (기록 ${after}개)\n`
+    )
   } finally {
     await pool.end()
   }
@@ -55,8 +59,13 @@ async function main() {
 
 main().catch((error: unknown) => {
   // drizzle은 pg 에러를 cause에 싣는다.
-  const inner: unknown = error instanceof Error ? (error as { cause?: unknown }).cause : undefined
-  const cause = inner instanceof Error ? ` — ${inner.message}` : ''
-  console.error('[db-migrate]', error instanceof Error ? error.message : error, cause)
+  const inner: unknown =
+    error instanceof Error ? (error as { cause?: unknown }).cause : undefined
+  const cause = inner instanceof Error ? ` — ${inner.message}` : ""
+  console.error(
+    "[db-migrate]",
+    error instanceof Error ? error.message : error,
+    cause
+  )
   process.exit(1)
 })

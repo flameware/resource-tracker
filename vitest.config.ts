@@ -9,6 +9,6 @@ export default defineConfig({
     // 순수 함수만 테스트한다 — jsdom이나 React 렌더링 환경은 두지 않는다.
     environment: "node",
     include: ["**/*.test.ts", "**/*.test.tsx"],
-    exclude: ["node_modules/**", ".next/**"],
+    exclude: ["node_modules/**", ".next/**", ".claude/**"],
   },
 })

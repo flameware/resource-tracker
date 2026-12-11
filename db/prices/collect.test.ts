@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import {
@@ -317,5 +317,45 @@ describe("collectPrices", () => {
       },
     ])
     expect(calls.some((url) => url.startsWith(FRED_API))).toBe(false)
+  })
+
+  it("관리자가 수동으로 넣은 달은 다음 수집이 다른 값을 가져와도 그대로 둔다", async () => {
+    await collect({
+      pinkSheet: {
+        file: await sheet("December 02, 2026", DECEMBER.rows),
+        lastModified: DECEMBER.lastModified,
+      },
+    }).run
+    const [copper] = await db
+      .select({ id: schema.resources.id })
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "Cu"))
+    // 수동 입력은 B등급만 받으므로, 보류 가격을 고쳐 확정한 것과 같은 상태를 직접 만든다.
+    await db
+      .update(schema.prices)
+      .set({ value: 120, inputMethod: "manual", status: "confirmed" })
+      .where(
+        and(
+          eq(schema.prices.resourceId, copper!.id),
+          eq(schema.prices.month, "2026-11-01")
+        )
+      )
+    revalidated = []
+
+    await collect({
+      pinkSheet: {
+        file: await sheet("January 05, 2027", [
+          { month: "2026M10", base: 100 },
+          { month: "2026M11", base: 101, copper: 105 },
+        ]),
+        lastModified: "Tue, 05 Jan 2027 20:00:00 GMT",
+      },
+    }).run
+
+    expect(await pricesOf("Cu")).toEqual([
+      { month: "2026-10-01", value: 100, status: "confirmed" },
+      { month: "2026-11-01", value: 120, status: "confirmed" },
+    ])
+    expect(revalidated.flat()).not.toContain("/resources/copper")
   })
 })

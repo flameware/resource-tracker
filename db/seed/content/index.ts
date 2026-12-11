@@ -1,0 +1,30 @@
+import { aluminium } from "./aluminium"
+import { copper } from "./copper"
+import { gold } from "./gold"
+import { iron } from "./iron"
+import { lead } from "./lead"
+import { nickel } from "./nickel"
+import { phosphorus } from "./phosphorus"
+import { platinum } from "./platinum"
+import { potassium } from "./potassium"
+import { silver } from "./silver"
+import { tin } from "./tin"
+import type { ContentSeed } from "./types"
+import { uranium } from "./uranium"
+import { zinc } from "./zinc"
+
+export const CONTENT: readonly ContentSeed[] = [
+  aluminium,
+  copper,
+  lead,
+  tin,
+  nickel,
+  zinc,
+  gold,
+  silver,
+  platinum,
+  iron,
+  potassium,
+  phosphorus,
+  uranium,
+]

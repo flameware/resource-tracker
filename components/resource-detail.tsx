@@ -5,7 +5,9 @@ import type { ResourceDetail } from "@/db/queries/resources"
 import { withSubjectParticle } from "@/lib/korean"
 import { formatMonth, priceSourceCredit } from "@/lib/prices/format"
 
+import { Empty, Section } from "./detail-section"
 import { PriceSection } from "./price-section"
+import { IndustrySection, StockSection, StudySection } from "./resource-study"
 
 const GRADE_NOTE = {
   A: "공개 시장 가격을 매월 자동으로 수집합니다.",
@@ -107,26 +109,9 @@ export function ResourceDetailView({
         </Section>
       )}
 
-      <Section title="공부" draft={resource.reviewStatus === "draft"}>
-        <Body text={resource.summary} />
-        {resource.priceDrivers && (
-          <p className="text-sm">{resource.priceDrivers}</p>
-        )}
-      </Section>
-
-      {resource.grade !== "C" && (
-        <>
-          <Section title="연관 산업">
-            <Empty>수요 비중 순으로 산업을 나열합니다.</Empty>
-          </Section>
-          <Section title="연관 종목">
-            <Empty>
-              시장(한국·미국·ETF/ETN)과 관계 유형(생산자·소비자·추종 상품)으로
-              나눠 보여줍니다.
-            </Empty>
-          </Section>
-        </>
-      )}
+      <StudySection resource={resource} />
+      <IndustrySection resource={resource} />
+      <StockSection resource={resource} />
 
       <footer className="border-t pt-4 text-xs text-muted-foreground">
         {prices && latest ? (
@@ -169,42 +154,10 @@ function SourceNote({ month, source }: { month: string; source: string }) {
   )
 }
 
-function Section({
-  title,
-  draft = false,
-  children,
-}: {
-  title: string
-  draft?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        {title}
-        {draft && (
-          <span className="rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">
-            초안
-          </span>
-        )}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
 function Body({ text }: { text: string | null }) {
   return text ? (
     <p className="text-sm">{text}</p>
   ) : (
     <Empty>아직 작성하지 않았습니다.</Empty>
-  )
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
-      {children}
-    </p>
   )
 }

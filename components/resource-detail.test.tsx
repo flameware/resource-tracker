@@ -34,7 +34,94 @@ beforeAll(async () => {
     { source: "pink_sheet", holdLargeMoves: false },
     db
   )
+  await seedCopperStudy(id("Cu"))
 })
+
+async function seedCopperStudy(copper: number) {
+  await db
+    .update(schema.resources)
+    .set({
+      summary: "전기를 잘 통해 전선과 모터에 쓰는 산업금속이다.",
+      priceDrivers: "중국 건설·전력망 투자\n칠레·페루 광산 공급 차질\n",
+    })
+    .where(eq(schema.resources.id, copper))
+  await db.insert(schema.productions).values([
+    { resourceId: copper, countryCode: "PE", share: 10, year: 2024 },
+    { resourceId: copper, countryCode: "CL", share: 24, year: 2024 },
+    { resourceId: copper, countryCode: "CD", share: 14.5, year: 2024 },
+    // 오래된 연도는 보이지 않는다.
+    { resourceId: copper, countryCode: "US", share: 40, year: 2020 },
+  ])
+  const [wire, building] = await db
+    .insert(schema.industries)
+    .values([
+      { slug: "wire", nameKo: "전선", description: "전력·통신 케이블" },
+      { slug: "building", nameKo: "건설" },
+    ])
+    .returning({ id: schema.industries.id })
+  await db.insert(schema.usages).values([
+    { resourceId: copper, industryId: wire!.id, share: 30, year: 2023 },
+    { resourceId: copper, industryId: building!.id, share: 45, year: 2023 },
+  ])
+  const stocks = await db
+    .insert(schema.stocks)
+    .values([
+      { market: "KR", ticker: "103140", name: "풍산", productType: "stock" },
+      {
+        market: "KR",
+        ticker: "001440",
+        name: "대한전선",
+        productType: "stock",
+      },
+      {
+        market: "US",
+        ticker: "FCX",
+        name: "Freeport-McMoRan",
+        productType: "stock",
+      },
+      {
+        market: "US",
+        ticker: "CPER",
+        name: "United States Copper Index Fund",
+        productType: "etf",
+      },
+    ])
+    .returning({ id: schema.stocks.id, ticker: schema.stocks.ticker })
+  const stock = (ticker: string) => stocks.find((s) => s.ticker === ticker)!.id
+  await db.insert(schema.exposures).values([
+    {
+      resourceId: copper,
+      stockId: stock("103140"),
+      relation: "consumer",
+      intensity: "high",
+      rationale: "신동 제품의 원재료가 전기동이다",
+      reviewStatus: "reviewed",
+    },
+    {
+      resourceId: copper,
+      stockId: stock("001440"),
+      relation: "consumer",
+      intensity: "medium",
+      rationale: "전선 원가의 대부분이 구리다",
+    },
+    {
+      resourceId: copper,
+      stockId: stock("FCX"),
+      relation: "producer",
+      intensity: "high",
+      rationale: "세계 최대급 구리 광산 기업",
+      reviewStatus: "reviewed",
+    },
+    {
+      resourceId: copper,
+      stockId: stock("CPER"),
+      relation: "tracker",
+      intensity: "high",
+      rationale: "구리 선물 지수를 추종한다",
+      reviewStatus: "reviewed",
+    },
+  ])
+}
 
 async function render(slug: string) {
   const resource = await getResource(slug, db)
@@ -62,7 +149,7 @@ describe("자원 상세", () => {
     expect(await getResource("unobtainium", db)).toBeNull()
   })
 
-  it("A등급은 기본 정보와 가격·공부·연관 산업·연관 종목 자리를 갖는다", async () => {
+  it("A등급은 기본 정보와 가격·공부·연관 산업·연관 종목 섹션을 갖는다", async () => {
     const html = await render("copper")
     expect(html).toContain("구리")
     expect(html).toContain("원자번호 29")
@@ -135,8 +222,119 @@ describe("자원 상세", () => {
     expect(page).toContain("가격 데이터가 아직 없습니다")
     expect(page).toContain("데이터 기준일과 출처: 아직 없음")
   })
+})
 
-  it("검수 전 콘텐츠에는 초안 표시가 붙는다", async () => {
-    expect(await render("copper")).toContain("초안")
+function section(html: string, title: string): string | null {
+  const re = new RegExp(
+    `<section[^>]*>\\s*<h2[^>]*>${title}(?:<|\\s)[\\s\\S]*?</section>`
+  )
+  const match = re.exec(html.replace(/<!-- -->/g, ""))
+  return match ? text(match[0]) : null
+}
+
+describe("공부 섹션", () => {
+  it("한 줄 요약과 가격을 움직이는 요인을 보여준다", async () => {
+    const study = section(await render("copper"), "공부")
+
+    expect(study).toContain("전기를 잘 통해 전선과 모터에 쓰는 산업금속이다.")
+    expect(study).toContain("가격을 움직이는 요인")
+    expect(study).toContain("중국 건설·전력망 투자")
+  })
+
+  it("가격 요인을 줄마다 한 항목으로 나열한다", async () => {
+    const html = await render("copper")
+
+    expect(html).toContain("<li>중국 건설·전력망 투자</li>")
+    expect(html).toContain("<li>칠레·페루 광산 공급 차질</li>")
+  })
+
+  it("주요 생산국을 한글 이름으로, 비중 순으로, 나머지는 기타로 묶어 기준 연도와 함께 보여준다", async () => {
+    const study = section(await render("copper"), "공부")!
+
+    expect(study).toContain("주요 생산국 (2024년 기준)")
+    expect(study).toMatch(/칠레 24% 콩고민주공화국 14\.5% 페루 10% 기타 51\.5%/)
+    expect(study).not.toContain("미국")
+  })
+
+  it("주요 용도를 비중 순으로, 나머지는 기타로 묶어 기준 연도와 함께 보여준다", async () => {
+    const study = section(await render("copper"), "공부")!
+
+    expect(study).toContain("주요 용도 (2023년 기준)")
+    expect(study).toMatch(/건설 45% 전선 30% 기타 25%/)
+  })
+
+  it("초안이면 공부 섹션에 초안 표시를 붙이고, 검수 완료면 붙이지 않는다", async () => {
+    expect(section(await render("copper"), "공부")).toContain("초안")
+
+    await db
+      .update(schema.resources)
+      .set({ reviewStatus: "reviewed" })
+      .where(eq(schema.resources.slug, "copper"))
+    try {
+      expect(section(await render("copper"), "공부")).not.toContain("초안")
+    } finally {
+      await db
+        .update(schema.resources)
+        .set({ reviewStatus: "draft" })
+        .where(eq(schema.resources.slug, "copper"))
+    }
+  })
+
+  it("공부 데이터가 없는 자원은 공부·연관 산업·연관 종목 섹션을 감춘다", async () => {
+    const html = await render("lithium")
+
+    expect(section(html, "공부")).toBeNull()
+    expect(section(html, "연관 산업")).toBeNull()
+    expect(section(html, "연관 종목")).toBeNull()
+    expect(section(html, "가격")).not.toBeNull()
+  })
+})
+
+describe("연관 산업 섹션", () => {
+  it("산업을 수요 비중 순으로 나열한다", async () => {
+    const industries = section(await render("copper"), "연관 산업")!
+
+    expect(industries).toMatch(/건설 45%.*전선 30%/)
+    expect(industries).toContain("전력·통신 케이블")
+  })
+})
+
+describe("연관 종목 섹션", () => {
+  it("시장과 관계 유형으로 묶는다", async () => {
+    const stocks = section(await render("copper"), "연관 종목")!
+
+    expect(stocks).toMatch(
+      /한국 소비자 풍산 .*대한전선 .*미국 생산자 Freeport-McMoRan .*추종 상품 United States Copper Index Fund/
+    )
+  })
+
+  it("종목마다 이름, 티커, 상품 유형, 노출도, 근거 메모를 보여준다", async () => {
+    const stocks = section(await render("copper"), "연관 종목")!
+
+    expect(stocks).toContain("풍산")
+    expect(stocks).toContain("103140")
+    expect(stocks).toContain("주식")
+    expect(stocks).toContain("노출도 상")
+    expect(stocks).toContain("신동 제품의 원재료가 전기동이다")
+    expect(stocks).toContain("CPER")
+    expect(stocks).toContain("ETF")
+  })
+
+  it("외부 시세 링크를 새 탭으로 연다", async () => {
+    const html = await render("copper")
+
+    expect(html).toContain(
+      'href="https://finance.naver.com/item/main.naver?code=103140" target="_blank" rel="noopener noreferrer"'
+    )
+    expect(html).toContain(
+      'href="https://finance.yahoo.com/quote/FCX" target="_blank" rel="noopener noreferrer"'
+    )
+  })
+
+  it("초안인 노출에만 초안 표시를 붙인다", async () => {
+    const stocks = section(await render("copper"), "연관 종목")!
+
+    expect(stocks).toMatch(/대한전선 .*초안/)
+    expect(stocks.match(/초안/g)).toHaveLength(1)
   })
 })

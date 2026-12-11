@@ -1,0 +1,40 @@
+import { desc, max, ne } from "drizzle-orm"
+
+import { getDb, type Db } from "../index"
+import * as schema from "../schema"
+
+export type FetchLog = typeof schema.fetchLogs.$inferSelect
+
+export async function listFetchLogs(
+  { limit = 50 }: { limit?: number } = {},
+  db: Db = getDb()
+): Promise<FetchLog[]> {
+  return db
+    .select()
+    .from(schema.fetchLogs)
+    .orderBy(desc(schema.fetchLogs.ranAt), desc(schema.fetchLogs.id))
+    .limit(limit)
+}
+
+export type SourceSuccess = {
+  source: schema.PriceSource
+  ranAt: Date | null
+}
+
+export async function lastSuccessBySource(
+  db: Db = getDb()
+): Promise<SourceSuccess[]> {
+  const rows = await db
+    .select({
+      source: schema.fetchLogs.source,
+      ranAt: max(schema.fetchLogs.ranAt),
+    })
+    .from(schema.fetchLogs)
+    .where(ne(schema.fetchLogs.outcome, "failed"))
+    .groupBy(schema.fetchLogs.source)
+  const bySource = new Map(rows.map((r) => [r.source, r.ranAt]))
+  return schema.PRICE_SOURCES.map((source) => ({
+    source,
+    ranAt: bySource.get(source) ?? null,
+  }))
+}
