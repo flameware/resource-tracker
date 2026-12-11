@@ -368,6 +368,15 @@ describe("연관 종목 섹션", () => {
     )
   })
 
+  it("종목 이름은 종목 상세로 간다", async () => {
+    const html = await render("copper")
+
+    expect(html).toMatch(/<a [^>]*href="\/stocks\/kr\/103140"[^>]*>풍산<\/a>/)
+    expect(html).toMatch(
+      /<a [^>]*href="\/stocks\/us\/FCX"[^>]*>Freeport-McMoRan<\/a>/
+    )
+  })
+
   it("초안인 노출에만 초안 표시를 붙인다", async () => {
     const stocks = section(await render("copper"), "연관 종목")!
 

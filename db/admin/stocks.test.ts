@@ -45,10 +45,10 @@ async function addLithium() {
 }
 
 describe("createStock", () => {
-  it("티커를 다듬어 저장한다. 아직 노출이 없어 다시 생성할 자원은 없다", async () => {
+  it("티커를 다듬어 저장하고 종목 목록을 다시 생성한다. 아직 노출이 없어 다시 생성할 자원은 없다", async () => {
     const result = await createStock({ ...ALBEMARLE, ticker: " alb " }, db)
 
-    expect(result).toEqual({ ok: true, revalidate: [] })
+    expect(result).toEqual({ ok: true, revalidate: ["/stocks"] })
     expect(await listStocks(db)).toMatchObject([
       { market: "US", ticker: "ALB", name: "Albemarle", exposureCount: 0 },
     ])
@@ -86,7 +86,7 @@ describe("createStock", () => {
 })
 
 describe("updateStock", () => {
-  it("고치면 이 종목이 붙은 자원 상세를 다시 생성하게 한다", async () => {
+  it("고치면 이 종목이 붙은 자원 상세와 종목 목록, 고치기 전후의 종목 상세를 다시 생성하게 한다", async () => {
     const lithium = await addLithium()
     await createStock(ALBEMARLE, db)
     const id = await stockId("ALB")
@@ -101,11 +101,21 @@ describe("updateStock", () => {
       db
     )
 
-    const result = await updateStock(id, { ...ALBEMARLE, name: "앨버말" }, db)
+    const result = await updateStock(
+      id,
+      { ...ALBEMARLE, ticker: "ALB2", name: "앨버말" },
+      db
+    )
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/stocks",
+        "/stocks/us/ALB",
+        "/stocks/us/ALB2",
+      ],
     })
     expect(await listStocks(db)).toMatchObject([{ name: "앨버말" }])
   })
@@ -146,7 +156,10 @@ describe("deleteStock", () => {
     expect(await listStocks(db)).toHaveLength(1)
 
     await deleteExposure(key, db)
-    expect(await deleteStock(id, db)).toEqual({ ok: true, revalidate: [] })
+    expect(await deleteStock(id, db)).toEqual({
+      ok: true,
+      revalidate: ["/stocks", "/stocks/us/ALB"],
+    })
     expect(await listStocks(db)).toEqual([])
   })
 })

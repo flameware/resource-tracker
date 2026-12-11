@@ -12,6 +12,7 @@ import {
   isUniqueViolation,
   rejected,
   resourcePaths,
+  stockPaths,
   type MutationResult,
 } from "./mutation-result"
 
@@ -53,7 +54,7 @@ export async function createStock(
       return rejected(duplicate(values))
     throw error
   }
-  return { ok: true, revalidate: [] }
+  return { ok: true, revalidate: stockPaths([]) }
 }
 
 export async function updateStock(
@@ -63,6 +64,11 @@ export async function updateStock(
 ): Promise<MutationResult> {
   const values = normalize(input)
   if (!values) return rejected(BLANK)
+  const [before] = await db
+    .select({ market: stocks.market, ticker: stocks.ticker })
+    .from(stocks)
+    .where(eq(stocks.id, id))
+  if (!before) return rejected(NOT_FOUND)
   try {
     const updated = await db
       .update(stocks)
@@ -81,7 +87,13 @@ export async function updateStock(
     .from(exposures)
     .innerJoin(resources, eq(resources.id, exposures.resourceId))
     .where(eq(exposures.stockId, id))
-  return { ok: true, revalidate: resourcePaths(linked.map((r) => r.slug)) }
+  return {
+    ok: true,
+    revalidate: [
+      ...resourcePaths(linked.map((r) => r.slug)),
+      ...stockPaths([before, values]),
+    ],
+  }
 }
 
 // 스키마는 cascade지만 근거 메모를 단 노출이 말없이 사라지지 않게 노출이 남은 종목은 지우지 않는다.
@@ -103,8 +115,8 @@ export async function deleteStock(
         )
       )
     )
-    .returning({ id: stocks.id })
-  if (deleted.length > 0) return { ok: true, revalidate: [] }
+    .returning({ market: stocks.market, ticker: stocks.ticker })
+  if (deleted.length > 0) return { ok: true, revalidate: stockPaths(deleted) }
 
   const [{ remaining }] = await db
     .select({ remaining: count() })
