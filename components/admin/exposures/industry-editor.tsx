@@ -3,13 +3,8 @@
 import { updateIndustryAction } from "@/app/admin/exposures/actions"
 import type { AdminIndustry } from "@/db/admin/industries"
 
-import {
-  FormMessage,
-  SubmitButton,
-  TextAreaField,
-  TextField,
-  useFormAction,
-} from "./controls"
+import { useFormAction } from "../use-form-action"
+import { FormMessage, SubmitButton, TextAreaField, TextField } from "./controls"
 
 export function IndustryRow({ industry }: { industry: AdminIndustry }) {
   const { state, onSubmit, pending } = useFormAction(updateIndustryAction)

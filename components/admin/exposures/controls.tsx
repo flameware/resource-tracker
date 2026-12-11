@@ -1,13 +1,6 @@
 "use client"
 
 import {
-  useActionState,
-  useEffect,
-  useRef,
-  useTransition,
-  type FormEvent,
-} from "react"
-import {
   AlertDialog,
   AlertDialogBackdrop,
   AlertDialogClose,
@@ -30,34 +23,10 @@ import { Textarea } from "@ui-sdk/react/textarea"
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 
-import type { FormState } from "@/app/admin/exposures/form-state"
 import { Button, buttonVariants } from "@/components/ui/button"
+import type { FormState } from "@/lib/admin/form-state"
 
-type Action = (previous: FormState, formData: FormData) => Promise<FormState>
-
-// `<form action>`은 거부돼도 폼을 비운다. 직접 제출해서 거부된 입력이 남게 하고,
-// 성공했을 때만 `resetOnSuccess`로 비운다.
-export function useFormAction(action: Action, resetOnSuccess = false) {
-  const [state, dispatch, pending] = useActionState(action, {})
-  const [, startTransition] = useTransition()
-  const formRef = useRef<HTMLFormElement>(null)
-
-  useEffect(() => {
-    if (resetOnSuccess && state.ok) formRef.current?.reset()
-  }, [state, resetOnSuccess])
-
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    startTransition(() => dispatch(formData))
-  }
-
-  return { state, onSubmit, pending, formRef }
-}
-
-const fieldClass = "flex flex-col gap-1.5 text-sm"
-const controlClass =
-  "w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 data-invalid:border-destructive"
+import { controlClass, fieldClass, textareaClass } from "../form-styles"
 
 export function TextField({
   name,
@@ -78,7 +47,7 @@ export function TextField({
       <Input
         defaultValue={defaultValue}
         required={required}
-        className={cn(controlClass, "h-9")}
+        className={controlClass}
       />
     </Field>
   )
@@ -104,7 +73,7 @@ export function TextAreaField({
         defaultValue={defaultValue}
         required={required}
         rows={2}
-        className={cn(controlClass, "min-h-16 py-2")}
+        className={textareaClass}
       />
     </Field>
   )
@@ -149,7 +118,7 @@ export function ChoiceTrigger({ className }: { className?: string }) {
     <SelectTrigger
       className={cn(
         controlClass,
-        "flex h-9 items-center justify-between gap-2 text-left data-placeholder:text-muted-foreground",
+        "flex items-center justify-between gap-2 text-left data-placeholder:text-muted-foreground",
         className
       )}
     >
@@ -179,15 +148,20 @@ export function ChoiceContent({ choices }: { choices: readonly Choice[] }) {
 }
 
 export function FormMessage({ state }: { state: FormState }) {
+  const error = state.status === "error"
   return (
     <p
-      role={state.error ? "alert" : "status"}
+      role={error ? "alert" : "status"}
       className={cn(
         "min-h-5 text-sm",
-        state.error ? "text-destructive" : "text-muted-foreground"
+        error ? "text-destructive" : "text-muted-foreground"
       )}
     >
-      {state.error ?? (state.ok ? "저장했습니다." : "")}
+      {error
+        ? state.errors.join(" ")
+        : state.status === "ok"
+          ? (state.message ?? "저장했습니다.")
+          : ""}
     </p>
   )
 }
@@ -237,7 +211,9 @@ export function ConfirmDelete({
           value="confirm"
           action={async () => {
             const result = await run()
-            if (result.error) throw new Error(result.error)
+            if (result.status === "error") {
+              throw new Error(result.errors.join(" "))
+            }
           }}
           render={(props, state) => (
             <div className="flex flex-col gap-3">

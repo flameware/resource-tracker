@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { IDLE } from "@/lib/admin/form-state"
 import { upsertAdmin } from "@/lib/auth/admin-account"
 import { createAuth, type Auth } from "@/lib/auth/server"
 import { resources } from "@/db/schema"
@@ -104,11 +105,11 @@ describe("로그인하지 않은 쓰기", () => {
     })
 
     const attempts: [string, Promise<unknown>][] = [
-      ["createStock", actions.createStockAction({}, stock)],
+      ["createStock", actions.createStockAction(IDLE, stock)],
       [
         "updateStock",
         actions.updateStockAction(
-          {},
+          IDLE,
           form({
             id: 1,
             market: "US",
@@ -118,15 +119,15 @@ describe("로그인하지 않은 쓰기", () => {
           })
         ),
       ],
-      ["deleteStock", actions.deleteStockAction({}, form({ id: 1 }))],
-      ["addExposure", actions.addExposureAction({}, exposure)],
-      ["updateExposure", actions.updateExposureAction({}, exposure)],
-      ["setExposureReview", actions.setExposureReviewAction({}, exposure)],
-      ["deleteExposure", actions.deleteExposureAction({}, exposure)],
+      ["deleteStock", actions.deleteStockAction(IDLE, form({ id: 1 }))],
+      ["addExposure", actions.addExposureAction(IDLE, exposure)],
+      ["updateExposure", actions.updateExposureAction(IDLE, exposure)],
+      ["setExposureReview", actions.setExposureReviewAction(IDLE, exposure)],
+      ["deleteExposure", actions.deleteExposureAction(IDLE, exposure)],
       [
         "updateIndustry",
         actions.updateIndustryAction(
-          {},
+          IDLE,
           form({ id: battery, nameKo: "바뀜", description: "" })
         ),
       ],
@@ -147,7 +148,7 @@ describe("로그인한 쓰기", () => {
   it("종목을 추가하고 노출을 붙이면 자원 상세를 다시 생성한다", async () => {
     expect(
       await actions.createStockAction(
-        {},
+        IDLE,
         form({
           market: "US",
           ticker: "alb",
@@ -155,11 +156,11 @@ describe("로그인한 쓰기", () => {
           productType: "stock",
         })
       )
-    ).toEqual({ ok: true })
+    ).toEqual({ status: "ok" })
     const [stock] = await listStocks(db)
 
     const result = await actions.addExposureAction(
-      {},
+      IDLE,
       form({
         resourceId: lithium,
         stockId: stock.id,
@@ -169,7 +170,7 @@ describe("로그인한 쓰기", () => {
       })
     )
 
-    expect(result).toEqual({ ok: true })
+    expect(result).toEqual({ status: "ok" })
     expect(await listExposures(lithium, db)).toMatchObject([
       { ticker: "ALB", relation: "producer", reviewStatus: "draft" },
     ])
@@ -179,7 +180,7 @@ describe("로그인한 쓰기", () => {
 
   it("규칙에 어긋나면 이유를 돌려주고 다시 생성하지 않는다", async () => {
     const result = await actions.addExposureAction(
-      {},
+      IDLE,
       form({
         resourceId: lithium,
         stockId: 1,
@@ -189,13 +190,16 @@ describe("로그인한 쓰기", () => {
       })
     )
 
-    expect(result).toEqual({ error: "근거 메모를 입력하세요." })
+    expect(result).toEqual({
+      status: "error",
+      errors: ["근거 메모를 입력하세요."],
+    })
     expect(revalidatePath).not.toHaveBeenCalledWith("/resources/lithium")
   })
 
   it("값 집합 밖의 입력은 거부한다", async () => {
     const result = await actions.createStockAction(
-      {},
+      IDLE,
       form({
         market: "JP",
         ticker: "7203",
@@ -204,7 +208,10 @@ describe("로그인한 쓰기", () => {
       })
     )
 
-    expect(result).toEqual({ error: "입력값이 올바르지 않습니다." })
+    expect(result).toEqual({
+      status: "error",
+      errors: ["입력값이 올바르지 않습니다."],
+    })
     expect(await listStocks(db)).toEqual([])
   })
 })

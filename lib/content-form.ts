@@ -5,6 +5,8 @@
  * 비중은 0 초과 100 이하이고, 같은 기준 연도의 비중 합은 100을 넘지 않는다.
  */
 
+import { text } from "./admin/form-data"
+
 export type ProductionInput = {
   countryCode: string
   share: number
@@ -35,12 +37,6 @@ const MESSAGES = {
   country: "나라 코드는 두 글자(ISO 3166-1)로 적습니다.",
   industry:
     "용도마다 산업을 고르거나, 새 산업의 이름과 slug(영문 소문자·숫자·하이픈)를 적습니다.",
-}
-
-function text(value: FormDataEntryValue | null): string | null {
-  if (typeof value !== "string") return null
-  const trimmed = value.trim()
-  return trimmed === "" ? null : trimmed
 }
 
 function number(value: unknown): number | null {
@@ -168,9 +164,9 @@ export function parseContentForm(formData: FormData): ParseResult {
   return {
     ok: true,
     value: {
-      summary: text(formData.get("summary")),
-      priceDrivers: text(formData.get("priceDrivers")),
-      notInvestableReason: text(formData.get("notInvestableReason")),
+      summary: text(formData, "summary") || null,
+      priceDrivers: text(formData, "priceDrivers") || null,
+      notInvestableReason: text(formData, "notInvestableReason") || null,
       productions,
       usages,
     },

@@ -1,6 +1,5 @@
 "use client"
 
-import { useActionState } from "react"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import {
@@ -13,15 +12,12 @@ import {
 } from "@ui-sdk/react/select"
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 
-import {
-  saveManualPriceAction,
-  type ManualPriceState,
-} from "@/app/admin/prices/actions"
+import { saveManualPriceAction } from "@/app/admin/prices/actions"
 import { Button } from "@/components/ui/button"
 import type { PriceResource } from "@/db/admin/prices"
-import { formatUsd } from "@/lib/prices/format"
 
 import { controlClass, fieldClass } from "./form-styles"
+import { useFormAction } from "./use-form-action"
 
 type Option = { value: string; label: string }
 
@@ -35,29 +31,22 @@ export function ManualPriceForm({
 }: {
   resources: readonly PriceResource[]
 }) {
-  const [state, action, pending] = useActionState<ManualPriceState, FormData>(
+  const { state, onSubmit, pending, formRef } = useFormAction(
     saveManualPriceAction,
-    {}
+    true
   )
   const options = resources.map(option)
-  const fields = "fields" in state ? state.fields : undefined
-  const confirming = state.status === "confirm_overwrite"
+  const confirming = state.status === "confirm"
 
   return (
     <form
-      action={action}
-      // 결과마다 다시 마운트해 오류·덮어쓰기 확인 때 입력값을 되살린다.
-      key={JSON.stringify(state)}
+      ref={formRef}
+      onSubmit={onSubmit}
       className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
     >
       <Field name="resourceId" className={fieldClass}>
         <FieldLabel className="font-medium">자원</FieldLabel>
-        <Select
-          items={options}
-          required
-          placeholder="자원 선택"
-          defaultValue={fields?.resourceId || null}
-        >
+        <Select items={options} required placeholder="자원 선택">
           <SelectTrigger
             className={`${controlClass} flex items-center justify-between gap-2 text-left`}
           >
@@ -86,7 +75,6 @@ export function ManualPriceForm({
           type="month"
           required
           placeholder="2026-11"
-          defaultValue={fields?.month}
           className={controlClass}
         />
       </Field>
@@ -96,7 +84,6 @@ export function ManualPriceForm({
           inputMode="decimal"
           required
           autoComplete="off"
-          defaultValue={fields?.value}
           className={controlClass}
         />
         <FieldDescription className="text-xs text-muted-foreground">
@@ -105,12 +92,7 @@ export function ManualPriceForm({
       </Field>
       <Field name="source" className={fieldClass}>
         <FieldLabel className="font-medium">출처</FieldLabel>
-        <Input
-          required
-          autoComplete="off"
-          defaultValue={fields?.source}
-          className={controlClass}
-        />
+        <Input required autoComplete="off" className={controlClass} />
         <FieldDescription className="text-xs text-muted-foreground">
           보고서나 기사 이름
         </FieldDescription>
@@ -138,29 +120,20 @@ export function ManualPriceForm({
           </Button>
         )}
         <p
-          role={state.status === "saved" ? "status" : "alert"}
+          role={state.status === "ok" ? "status" : "alert"}
           className={
-            state.status === "saved"
+            state.status === "ok"
               ? "text-sm text-muted-foreground"
               : "text-sm text-destructive"
           }
         >
-          {state.status ? state.message : null}
-          {confirming ? ` 기존 값: ${describe(state.existing)}` : null}
+          {state.status === "error"
+            ? state.errors.join(" ")
+            : state.status === "idle"
+              ? null
+              : state.message}
         </p>
       </div>
     </form>
   )
-}
-
-function describe(existing: {
-  value: number | null
-  status: string
-  inputMethod: string
-  source: string
-}): string {
-  const value = existing.value === null ? "빈 값" : formatUsd(existing.value)
-  const method = existing.inputMethod === "manual" ? "수동" : "자동"
-  const status = existing.status === "held" ? "보류" : "확정"
-  return `${value} (${method}·${status}, 출처 ${existing.source})`
 }

@@ -9,6 +9,7 @@ import { alias } from "drizzle-orm/pg-core"
 
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
+import { rejected, resourcePaths, type MutationResult } from "./mutation-result"
 
 export type ManualPriceInput = {
   resourceId: number
@@ -29,10 +30,7 @@ export type ExistingPrice = {
 }
 
 export type SaveManualPriceResult =
-  | { status: "saved"; slug: string }
-  | { status: "exists"; existing: ExistingPrice }
-  | { status: "not_found" }
-  | { status: "not_grade_b" }
+  MutationResult | { ok: false; error: string; existing: ExistingPrice }
 
 export async function saveManualPrice(
   input: ManualPriceInput,
@@ -42,10 +40,12 @@ export async function saveManualPrice(
     .select({ slug: schema.resources.slug, grade: schema.resources.grade })
     .from(schema.resources)
     .where(eq(schema.resources.id, input.resourceId))
-  if (!resource) return { status: "not_found" }
-  if (resource.grade !== "B") return { status: "not_grade_b" }
+  if (!resource) return rejected("없는 자원입니다.")
+  if (resource.grade !== "B") {
+    return rejected("수동 입력은 B등급 자원만 받습니다.")
+  }
 
-  return db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<SaveManualPriceResult> => {
     const [existing] = await tx
       .select({
         value: schema.prices.value,
@@ -57,7 +57,11 @@ export async function saveManualPrice(
       .where(priceKey(input.resourceId, input.month))
       .for("update")
     if (existing && !input.overwrite) {
-      return { status: "exists", existing } as const
+      return {
+        ok: false,
+        error: "이 달에는 이미 값이 있습니다. 덮어쓸까요?",
+        existing,
+      }
     }
 
     const row = {
@@ -73,7 +77,7 @@ export async function saveManualPrice(
         target: [schema.prices.resourceId, schema.prices.month],
         set: row,
       })
-    return { status: "saved", slug: resource.slug } as const
+    return { ok: true, revalidate: resourcePaths([resource.slug]) }
   })
 }
 
@@ -166,11 +170,6 @@ export type ConfirmHeldPriceInput = {
   value?: number
 }
 
-export type ConfirmHeldPriceResult =
-  | { status: "confirmed"; slug: string }
-  | { status: "not_held" }
-  | { status: "value_required" }
-
 /**
  * 보류 가격을 확정한다. 값을 고치면 그 달은 수동 값이 된다 — 수집기가 원래 값으로 되돌리지
  * 않게 하려는 것이다. 출처 표기는 원래 출처를 유지한다.
@@ -178,7 +177,7 @@ export type ConfirmHeldPriceResult =
 export async function confirmHeldPrice(
   input: ConfirmHeldPriceInput,
   db: Db = getDb()
-): Promise<ConfirmHeldPriceResult> {
+): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const [held] = await tx
       .select({ value: schema.prices.value, slug: schema.resources.slug })
@@ -194,11 +193,11 @@ export async function confirmHeldPrice(
         )
       )
       .for("update", { of: schema.prices })
-    if (!held) return { status: "not_held" } as const
+    if (!held) return rejected("이미 확정됐거나 없는 값입니다.")
 
     const corrected = input.value !== undefined && input.value !== held.value
     if (!corrected && held.value === null) {
-      return { status: "value_required" } as const
+      return rejected("빈 값은 값을 넣어야 확정합니다.")
     }
     await tx
       .update(schema.prices)
@@ -208,7 +207,7 @@ export async function confirmHeldPrice(
           : { status: "confirmed" }
       )
       .where(priceKey(input.resourceId, input.month))
-    return { status: "confirmed", slug: held.slug } as const
+    return { ok: true, revalidate: resourcePaths([held.slug]) }
   })
 }
 

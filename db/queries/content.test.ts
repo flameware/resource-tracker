@@ -108,7 +108,10 @@ describe("saveResourceContent", () => {
       },
       db
     )
-    expect(result).toEqual({ ok: true })
+    expect(result).toEqual({
+      ok: true,
+      revalidate: ["/", "/resources/copper"],
+    })
 
     const detail = await getResource("copper", db)
     expect(detail).toMatchObject({
@@ -221,17 +224,23 @@ describe("saveResourceContent", () => {
 
 describe("setReviewStatus", () => {
   it("검수 완료로 바꾸고, 다시 초안으로 돌린다", async () => {
-    expect(await setReviewStatus("lithium", "reviewed", db)).toBe(true)
+    expect(await setReviewStatus("lithium", "reviewed", db)).toMatchObject({
+      ok: true,
+    })
     expect((await getResourceContent("lithium", db))?.reviewStatus).toBe(
       "reviewed"
     )
-    expect(await setReviewStatus("lithium", "draft", db)).toBe(true)
+    expect(await setReviewStatus("lithium", "draft", db)).toMatchObject({
+      ok: true,
+    })
     expect((await getResourceContent("lithium", db))?.reviewStatus).toBe(
       "draft"
     )
   })
 
-  it("없는 자원이면 false", async () => {
-    expect(await setReviewStatus("nope", "reviewed", db)).toBe(false)
+  it("없는 자원이면 거부한다", async () => {
+    expect(await setReviewStatus("nope", "reviewed", db)).toMatchObject({
+      ok: false,
+    })
   })
 })

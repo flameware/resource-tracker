@@ -5,6 +5,7 @@ import * as schema from "@/db/schema"
 import { seedElements } from "@/db/seed/seed-elements"
 import { createTestDb, type TestDb } from "@/db/test-db"
 import { applyPrices } from "@/db/prices/apply-prices"
+import { IDLE } from "@/lib/admin/form-state"
 import { upsertAdmin } from "@/lib/auth/admin-account"
 import { createAuth, type Auth } from "@/lib/auth/server"
 
@@ -112,7 +113,9 @@ const LITHIUM_NOVEMBER = () => ({
 describe("로그인하지 않은 쓰기", () => {
   it("수동 입력은 로그인 페이지로 보내고 저장하지 않는다", async () => {
     expect(
-      await redirectTarget(saveManualPriceAction({}, form(LITHIUM_NOVEMBER())))
+      await redirectTarget(
+        saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
+      )
     ).toBe("/login")
     expect(await stored(lithium)).toEqual([])
     expect(state.revalidatePath).not.toHaveBeenCalled()
@@ -120,7 +123,7 @@ describe("로그인하지 않은 쓰기", () => {
 
   it("보류 확정은 로그인 페이지로 보내고 확정하지 않는다", async () => {
     const data = form({ resourceId: String(copper), month: "2026-11-01" })
-    expect(await redirectTarget(confirmHeldPriceAction({}, data))).toBe(
+    expect(await redirectTarget(confirmHeldPriceAction(IDLE, data))).toBe(
       "/login"
     )
     expect((await stored(copper))[1]).toMatchObject({ status: "held" })
@@ -132,9 +135,9 @@ describe("saveManualPriceAction", () => {
   beforeEach(async () => signIn(state.auth as Auth))
 
   it("저장하고 홈과 그 자원 상세를 다시 생성한다", async () => {
-    const result = await saveManualPriceAction({}, form(LITHIUM_NOVEMBER()))
+    const result = await saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
 
-    expect(result).toMatchObject({ status: "saved" })
+    expect(result).toMatchObject({ status: "ok" })
     expect(await stored(lithium)).toEqual([
       {
         month: "2026-11-01",
@@ -146,32 +149,33 @@ describe("saveManualPriceAction", () => {
     expect(state.revalidatePath.mock.calls).toEqual([
       ["/"],
       ["/resources/lithium"],
+      ["/admin/prices", "layout"],
     ])
   })
 
   it("같은 연월에 값이 있으면 확인을 받고, 확인하면 덮어쓴다", async () => {
-    await saveManualPriceAction({}, form(LITHIUM_NOVEMBER()))
+    await saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
     state.revalidatePath.mockClear()
     const again = { ...LITHIUM_NOVEMBER(), value: "10100" }
 
-    const asked = await saveManualPriceAction({}, form(again))
-    expect(asked).toMatchObject({
-      status: "confirm_overwrite",
-      existing: { value: 9800, inputMethod: "manual" },
-    })
+    const asked = await saveManualPriceAction(IDLE, form(again))
+    expect(asked).toMatchObject({ status: "confirm" })
+    expect(asked.status === "confirm" && asked.message).toContain(
+      "$9,800 (수동·확정"
+    )
     expect(state.revalidatePath).not.toHaveBeenCalled()
 
     const saved = await saveManualPriceAction(
       asked,
       form({ ...again, overwrite: "1" })
     )
-    expect(saved).toMatchObject({ status: "saved" })
+    expect(saved).toMatchObject({ status: "ok" })
     expect((await stored(lithium))[0]).toMatchObject({ value: 10100 })
   })
 
   it("B등급이 아닌 자원은 저장하지 않는다", async () => {
     const result = await saveManualPriceAction(
-      {},
+      IDLE,
       form({ ...LITHIUM_NOVEMBER(), resourceId: String(copper) })
     )
 
@@ -182,7 +186,7 @@ describe("saveManualPriceAction", () => {
 
   it("출처가 비면 저장하지 않는다", async () => {
     const result = await saveManualPriceAction(
-      {},
+      IDLE,
       form({ ...LITHIUM_NOVEMBER(), source: "  " })
     )
 
@@ -195,7 +199,7 @@ describe("saveManualPriceAction", () => {
     ["abc", "value"],
   ])("값 %s는 거부한다", async (value) => {
     const result = await saveManualPriceAction(
-      {},
+      IDLE,
       form({ ...LITHIUM_NOVEMBER(), value })
     )
     expect(result).toMatchObject({ status: "error" })
@@ -203,7 +207,7 @@ describe("saveManualPriceAction", () => {
 
   it("연월 형식이 틀리면 거부한다", async () => {
     const result = await saveManualPriceAction(
-      {},
+      IDLE,
       form({ ...LITHIUM_NOVEMBER(), month: "2026-13" })
     )
     expect(result).toMatchObject({ status: "error" })
@@ -215,11 +219,11 @@ describe("confirmHeldPriceAction", () => {
 
   it("그대로 확정하고 홈과 그 자원 상세를 다시 생성한다", async () => {
     const result = await confirmHeldPriceAction(
-      {},
+      IDLE,
       form({ resourceId: String(copper), month: "2026-11-01" })
     )
 
-    expect(result).toMatchObject({ status: "confirmed" })
+    expect(result).toMatchObject({ status: "ok" })
     expect((await stored(copper))[1]).toEqual({
       month: "2026-11-01",
       value: 30000,
@@ -229,16 +233,17 @@ describe("confirmHeldPriceAction", () => {
     expect(state.revalidatePath.mock.calls).toEqual([
       ["/"],
       ["/resources/copper"],
+      ["/admin/prices", "layout"],
     ])
   })
 
   it("값을 고쳐 확정한다", async () => {
     const result = await confirmHeldPriceAction(
-      {},
+      IDLE,
       form({ resourceId: String(copper), month: "2026-11-01", value: "13000" })
     )
 
-    expect(result).toMatchObject({ status: "confirmed" })
+    expect(result).toMatchObject({ status: "ok" })
     expect((await stored(copper))[1]).toEqual({
       month: "2026-11-01",
       value: 13000,

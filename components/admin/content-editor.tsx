@@ -1,6 +1,6 @@
 "use client"
 
-import { startTransition, useActionState, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import {
@@ -17,11 +17,15 @@ import {
   SelectValue,
 } from "@ui-sdk/react/select"
 import { Textarea } from "@ui-sdk/react/textarea"
+import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { saveContent, type SaveContentState } from "@/app/admin/content/actions"
+import { saveContent } from "@/app/admin/content/actions"
 import { Button } from "@/components/ui/button"
 import type { IndustryOption, ResourceContent } from "@/db/queries/content"
+
+import { controlClass, fieldClass, textareaClass } from "./form-styles"
+import { useFormAction } from "./use-form-action"
 
 const NEW_INDUSTRY = "new"
 
@@ -41,11 +45,6 @@ type UsageRow = {
   year: number | null
 }
 
-const fieldClass = "flex flex-col gap-1.5 text-sm"
-const controlClass =
-  "h-9 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
-const textareaClass =
-  "min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
 const yearFormat = { useGrouping: false } as const
 
 function defaultYear(rows: { year: number | null }[]): number {
@@ -107,10 +106,7 @@ export function ContentEditor({
   content: ResourceContent
   industries: IndustryOption[]
 }) {
-  const [state, action, pending] = useActionState<SaveContentState, FormData>(
-    saveContent,
-    { status: "idle" }
-  )
+  const { state, onSubmit, pending } = useFormAction(saveContent)
   const nextKey = useRef(0)
   const newKey = (prefix: string) => `${prefix}-new-${nextKey.current++}`
 
@@ -166,15 +162,7 @@ export function ContentEditor({
   )
 
   return (
-    <form
-      // action 대신 onSubmit: React의 action은 끝나면 폼을 초기화해, 검증에 실패했을 때 고친 글이 사라진다.
-      onSubmit={(event) => {
-        event.preventDefault()
-        const formData = new FormData(event.currentTarget)
-        startTransition(() => action(formData))
-      }}
-      className="flex flex-col gap-8"
-    >
+    <form onSubmit={onSubmit} className="flex flex-col gap-8">
       <input type="hidden" name="slug" value={content.slug} />
       <input type="hidden" name="productions" value={productionsJson} />
       <input type="hidden" name="usages" value={usagesJson} />
@@ -186,7 +174,7 @@ export function ContentEditor({
           <Textarea
             defaultValue={content.summary ?? ""}
             autoResize
-            className={textareaClass}
+            className={cn(textareaClass, "min-h-24")}
           />
         </Field>
         <Field name="priceDrivers" className={fieldClass}>
@@ -194,7 +182,7 @@ export function ContentEditor({
           <Textarea
             defaultValue={content.priceDrivers ?? ""}
             autoResize
-            className={textareaClass}
+            className={cn(textareaClass, "min-h-24")}
           />
         </Field>
         <Field name="notInvestableReason" className={fieldClass}>
@@ -202,7 +190,7 @@ export function ContentEditor({
           <Textarea
             defaultValue={content.notInvestableReason ?? ""}
             autoResize
-            className={textareaClass}
+            className={cn(textareaClass, "min-h-24")}
           />
           <FieldDescription className="text-muted-foreground">
             투자할 만한 자원이면 비워 둡니다.
@@ -428,9 +416,7 @@ export function ContentEditor({
             {pending ? "저장 중…" : "저장"}
           </Button>
           <p role="status" className="text-sm text-muted-foreground">
-            {state.status === "saved" && !pending
-              ? "저장했습니다. 상세 페이지와 홈에 반영됩니다."
-              : null}
+            {state.status === "ok" && !pending ? state.message : null}
           </p>
         </div>
       </div>

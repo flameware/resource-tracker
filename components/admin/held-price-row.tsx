@@ -1,24 +1,18 @@
 "use client"
 
-import { useActionState } from "react"
 import Link from "next/link"
 import { Input } from "@ui-sdk/react/input"
 
-import {
-  confirmHeldPriceAction,
-  type ConfirmHeldState,
-} from "@/app/admin/prices/actions"
+import { confirmHeldPriceAction } from "@/app/admin/prices/actions"
 import { Button } from "@/components/ui/button"
 import type { HeldPrice } from "@/db/admin/prices"
 import { formatChange, formatMonth, formatUsd } from "@/lib/prices/format"
 
 import { controlClass } from "./form-styles"
+import { useFormAction } from "./use-form-action"
 
 export function HeldPriceRow({ held }: { held: HeldPrice }) {
-  const [state, action, pending] = useActionState<ConfirmHeldState, FormData>(
-    confirmHeldPriceAction,
-    {}
-  )
+  const { state, onSubmit, pending } = useFormAction(confirmHeldPriceAction)
   const label = `${held.nameKo} ${formatMonth(held.month)}`
 
   return (
@@ -39,7 +33,7 @@ export function HeldPriceRow({ held }: { held: HeldPrice }) {
         {held.changeRate === null ? "—" : formatChange(held.changeRate)}
       </td>
       <td className="py-2">
-        <form action={action} className="flex flex-wrap items-center gap-2">
+        <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="resourceId" value={held.resourceId} />
           <input type="hidden" name="month" value={held.month} />
           <Input
@@ -61,7 +55,7 @@ export function HeldPriceRow({ held }: { held: HeldPrice }) {
           </Button>
           {state.status === "error" ? (
             <p role="alert" className="w-full text-xs text-destructive">
-              {state.message}
+              {state.errors.join(" ")}
             </p>
           ) : null}
         </form>

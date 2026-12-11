@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import {
@@ -13,7 +13,6 @@ import {
   pinkSheetWorkbook,
 } from "@/lib/prices/pink-sheet.fixture"
 
-import { saveManualPrice } from "../admin/prices"
 import * as schema from "../schema"
 import { ELEMENT_PRICING } from "../seed/catalog"
 import { seedElements } from "../seed/seed-elements"
@@ -331,16 +330,16 @@ describe("collectPrices", () => {
       .select({ id: schema.resources.id })
       .from(schema.resources)
       .where(eq(schema.resources.symbol, "Cu"))
-    await saveManualPrice(
-      {
-        resourceId: copper!.id,
-        month: "2026-11-01",
-        value: 120,
-        source: "LME 월간 보고서",
-        overwrite: true,
-      },
-      db
-    )
+    // 수동 입력은 B등급만 받으므로, 보류 가격을 고쳐 확정한 것과 같은 상태를 직접 만든다.
+    await db
+      .update(schema.prices)
+      .set({ value: 120, inputMethod: "manual", status: "confirmed" })
+      .where(
+        and(
+          eq(schema.prices.resourceId, copper!.id),
+          eq(schema.prices.month, "2026-11-01")
+        )
+      )
     revalidated = []
 
     await collect({

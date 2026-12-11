@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getResourceContent } from "@/db/queries/content"
 import { resources } from "@/db/schema"
 import { createTestDb, type TestDb } from "@/db/test-db"
+import { IDLE } from "@/lib/admin/form-state"
 
 const { requireAdmin, revalidatePath, testDb } = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
@@ -78,14 +79,14 @@ beforeEach(async () => {
 describe("saveContent", () => {
   it("저장하고 자원 상세와 홈을 다시 생성한다", async () => {
     const state = await saveContent(
-      { status: "idle" },
+      IDLE,
       contentForm({
         summary: "전기를 잘 통한다.",
         productions: [{ countryCode: "CL", share: 23, year: 2024 }],
       })
     )
 
-    expect(state).toMatchObject({ status: "saved" })
+    expect(state).toMatchObject({ status: "ok" })
     const content = await getResourceContent("copper", db)
     expect(content?.summary).toBe("전기를 잘 통한다.")
     expect(content?.productions).toEqual([
@@ -97,7 +98,7 @@ describe("saveContent", () => {
 
   it("검증에 실패하면 저장하지 않고 이유를 돌려준다", async () => {
     const state = await saveContent(
-      { status: "idle" },
+      IDLE,
       contentForm({
         summary: "바뀌면 안 된다",
         productions: [
@@ -118,9 +119,7 @@ describe("saveContent", () => {
   it("로그인하지 않았으면 로그인 페이지로 보내고 아무것도 쓰지 않는다", async () => {
     signedOut()
     expect(
-      await redirectTarget(
-        saveContent({ status: "idle" }, contentForm({ summary: "침입" }))
-      )
+      await redirectTarget(saveContent(IDLE, contentForm({ summary: "침입" })))
     ).toBe("/login")
     expect((await getResourceContent("copper", db))?.summary).toBeNull()
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -139,7 +138,7 @@ describe("검수 상태 전환", () => {
 
   it("검수 완료 후 내용을 고쳐도 검수 완료로 남고, 초안으로 되돌리는 건 따로 한다", async () => {
     await markReviewed(slugForm())
-    await saveContent({ status: "idle" }, contentForm({ summary: "고침" }))
+    await saveContent(IDLE, contentForm({ summary: "고침" }))
     expect((await getResourceContent("copper", db))?.reviewStatus).toBe(
       "reviewed"
     )

@@ -1,111 +1,71 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-
 import {
   confirmHeldPrice,
   saveManualPrice,
   type ExistingPrice,
 } from "@/db/admin/prices"
+import { int, text } from "@/lib/admin/form-data"
+import { failed, type FormState } from "@/lib/admin/form-state"
 import {
-  manualPriceFields,
   parseManualPrice,
   parseMonth,
   parsePrice,
-  parseResourceId,
-  type ManualPriceFields,
 } from "@/lib/admin/price-form"
+import { settle } from "@/lib/admin/settle"
 import { requireAdmin } from "@/lib/auth/guard"
+import { formatUsd } from "@/lib/prices/format"
 
-export type ManualPriceState =
-  | Record<string, never>
-  | { status: "saved"; message: string }
-  | { status: "error"; message: string; fields: ManualPriceFields }
-  | {
-      status: "confirm_overwrite"
-      message: string
-      fields: ManualPriceFields
-      existing: ExistingPrice
-    }
+const ADMIN_PATH = "/admin/prices"
 
 export async function saveManualPriceAction(
-  _previous: ManualPriceState,
+  _previous: FormState,
   formData: FormData
-): Promise<ManualPriceState> {
+): Promise<FormState> {
   await requireAdmin()
 
-  const fields = manualPriceFields(formData)
-  const parsed = parseManualPrice(fields)
-  if (!parsed.ok) return { status: "error", message: parsed.error, fields }
+  const parsed = parseManualPrice(formData)
+  if (!parsed.ok) return failed(parsed.error)
 
   const result = await saveManualPrice({
     ...parsed.value,
     overwrite: formData.get("overwrite") === "1",
   })
-  switch (result.status) {
-    case "not_found":
-      return { status: "error", message: "없는 자원입니다.", fields }
-    case "not_grade_b":
-      return {
-        status: "error",
-        message: "수동 입력은 B등급 자원만 받습니다.",
-        fields,
-      }
-    case "exists":
-      return {
-        status: "confirm_overwrite",
-        message: "이 달에는 이미 값이 있습니다. 덮어쓸까요?",
-        fields,
-        existing: result.existing,
-      }
-    case "saved":
-      revalidateResource(result.slug)
-      return { status: "saved", message: "저장했습니다." }
+  if (!result.ok && "existing" in result) {
+    return {
+      status: "confirm",
+      message: `${result.error} 기존 값: ${describe(result.existing)}`,
+    }
   }
+  return settle(result, ADMIN_PATH, "저장했습니다.")
 }
 
-export type ConfirmHeldState =
-  | Record<string, never>
-  | { status: "confirmed" }
-  | { status: "error"; message: string }
-
 export async function confirmHeldPriceAction(
-  _previous: ConfirmHeldState,
+  _previous: FormState,
   formData: FormData
-): Promise<ConfirmHeldState> {
+): Promise<FormState> {
   await requireAdmin()
 
-  const field = (key: string) => {
-    const value = formData.get(key)
-    return typeof value === "string" ? value.trim() : ""
-  }
-  const resourceId = parseResourceId(field("resourceId"))
-  const month = parseMonth(field("month"))
-  if (resourceId === null || !month) {
-    return { status: "error", message: "잘못된 요청입니다." }
-  }
+  const resourceId = int(formData, "resourceId")
+  const month = parseMonth(text(formData, "month"))
+  if (resourceId === null || !month) return failed("잘못된 요청입니다.")
   let value: number | undefined
-  if (field("value")) {
-    const parsed = parsePrice(field("value"))
-    if (parsed === null) {
-      return { status: "error", message: "값은 0보다 큰 숫자입니다." }
-    }
+  const raw = text(formData, "value")
+  if (raw) {
+    const parsed = parsePrice(raw)
+    if (parsed === null) return failed("값은 0보다 큰 숫자입니다.")
     value = parsed
   }
 
-  const result = await confirmHeldPrice({ resourceId, month, value })
-  switch (result.status) {
-    case "not_held":
-      return { status: "error", message: "이미 확정됐거나 없는 값입니다." }
-    case "value_required":
-      return { status: "error", message: "빈 값은 값을 넣어야 확정합니다." }
-    case "confirmed":
-      revalidateResource(result.slug)
-      return { status: "confirmed" }
-  }
+  return settle(
+    await confirmHeldPrice({ resourceId, month, value }),
+    ADMIN_PATH
+  )
 }
 
-function revalidateResource(slug: string) {
-  revalidatePath("/")
-  revalidatePath(`/resources/${slug}`)
+function describe(existing: ExistingPrice): string {
+  const value = existing.value === null ? "빈 값" : formatUsd(existing.value)
+  const method = existing.inputMethod === "manual" ? "수동" : "자동"
+  const status = existing.status === "held" ? "보류" : "확정"
+  return `${value} (${method}·${status}, 출처 ${existing.source})`
 }

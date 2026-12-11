@@ -16,14 +16,15 @@ import {
   PRODUCT_TYPE_LABEL,
   RELATION_LABEL,
 } from "@/lib/study"
+import { IDLE } from "@/lib/admin/form-state"
 
+import { useFormAction } from "../use-form-action"
 import {
   ChoiceField,
   ConfirmDelete,
   FormMessage,
   SubmitButton,
   TextAreaField,
-  useFormAction,
 } from "./controls"
 
 const RELATION_CHOICES = RELATIONS.map((value) => ({
@@ -158,14 +159,14 @@ export function ExposureRow({ exposure }: { exposure: AdminExposure }) {
               formData.set("resourceId", String(exposure.resourceId))
               formData.set("stockId", String(exposure.stockId))
               formData.set("relation", exposure.relation)
-              return deleteExposureAction({}, formData)
+              return deleteExposureAction(IDLE, formData)
             }}
           />
         </div>
       </div>
-      {review.state.error ? (
+      {review.state.status === "error" ? (
         <p role="alert" className="text-sm text-destructive">
-          {review.state.error}
+          {review.state.errors.join(" ")}
         </p>
       ) : null}
       <form

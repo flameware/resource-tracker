@@ -55,7 +55,10 @@ describe("saveManualPrice", () => {
       db
     )
 
-    expect(result).toEqual({ status: "saved", slug: "lithium" })
+    expect(result).toEqual({
+      ok: true,
+      revalidate: ["/", "/resources/lithium"],
+    })
     expect(await stored(lithium)).toEqual([
       {
         month: "2026-11-01",
@@ -79,8 +82,8 @@ describe("saveManualPrice", () => {
       db
     )
 
-    expect(result).toEqual({
-      status: "exists",
+    expect(result).toMatchObject({
+      ok: false,
       existing: {
         value: 13109,
         status: "confirmed",
@@ -111,7 +114,10 @@ describe("saveManualPrice", () => {
       db
     )
 
-    expect(result).toEqual({ status: "saved", slug: "lithium" })
+    expect(result).toEqual({
+      ok: true,
+      revalidate: ["/", "/resources/lithium"],
+    })
     expect(await stored(lithium)).toEqual([
       {
         month: "2026-11-01",
@@ -135,7 +141,7 @@ describe("saveManualPrice", () => {
         },
         db
       )
-    ).toEqual({ status: "not_grade_b" })
+    ).toMatchObject({ ok: false })
     expect(await stored(copper)).toEqual([])
   })
 
@@ -145,7 +151,7 @@ describe("saveManualPrice", () => {
         { resourceId: 99999, month: "2026-11-01", value: 1, source: "x" },
         db
       )
-    ).toEqual({ status: "not_found" })
+    ).toMatchObject({ ok: false })
   })
 })
 
@@ -241,7 +247,7 @@ describe("보류 가격", () => {
       db
     )
 
-    expect(result).toEqual({ status: "confirmed", slug: "copper" })
+    expect(result).toEqual({ ok: true, revalidate: ["/", "/resources/copper"] })
     expect((await stored(copper))[2]).toEqual({
       month: "2026-11-01",
       value: 30000,
@@ -257,7 +263,7 @@ describe("보류 가격", () => {
       { resourceId: copper, month: "2026-11-01", value: 13000 },
       db
     )
-    expect(result).toEqual({ status: "confirmed", slug: "copper" })
+    expect(result).toEqual({ ok: true, revalidate: ["/", "/resources/copper"] })
 
     await applyPrices(
       [{ resourceId: copper, month: "2026-11-01", value: 30000 }],
@@ -276,7 +282,7 @@ describe("보류 가격", () => {
   it("빈 값은 값을 넣어야 확정한다", async () => {
     expect(
       await confirmHeldPrice({ resourceId: copper, month: "2026-12-01" }, db)
-    ).toEqual({ status: "value_required" })
+    ).toEqual({ ok: false, error: "빈 값은 값을 넣어야 확정합니다." })
     expect((await stored(copper))[3]).toMatchObject({ status: "held" })
   })
 
@@ -286,7 +292,7 @@ describe("보류 가격", () => {
         { resourceId: copper, month: "2026-10-01", value: 1 },
         db
       )
-    ).toEqual({ status: "not_held" })
+    ).toEqual({ ok: false, error: "이미 확정됐거나 없는 값입니다." })
     expect((await stored(copper))[1]).toMatchObject({ value: 12000 })
   })
 })

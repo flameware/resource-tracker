@@ -1,54 +1,40 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
-
 import { saveResourceContent, setReviewStatus } from "@/db/queries/content"
 import type { ReviewStatus } from "@/db/schema"
+import { text } from "@/lib/admin/form-data"
+import { failed, type FormState } from "@/lib/admin/form-state"
+import { settle } from "@/lib/admin/settle"
 import { requireAdmin } from "@/lib/auth/guard"
 import { parseContentForm } from "@/lib/content-form"
 
-export type SaveContentState =
-  | { status: "idle" }
-  | { status: "saved"; savedAt: number }
-  | { status: "error"; errors: string[] }
-
-function slugOf(formData: FormData): string | null {
-  const slug = formData.get("slug")
-  return typeof slug === "string" && slug !== "" ? slug : null
-}
-
-// 공개 페이지는 정적 생성이라, 바뀐 자원의 상세와 홈(주기율표)을 다시 만든다.
-function revalidateResource(slug: string) {
-  revalidatePath(`/resources/${slug}`)
-  revalidatePath("/")
-  revalidatePath("/admin/content", "layout")
-}
+const ADMIN_PATH = "/admin/content"
 
 export async function saveContent(
-  _previous: SaveContentState,
+  _previous: FormState,
   formData: FormData
-): Promise<SaveContentState> {
+): Promise<FormState> {
   await requireAdmin()
 
-  const slug = slugOf(formData)
-  if (!slug) return { status: "error", errors: ["자원을 찾지 못했습니다."] }
+  const slug = text(formData, "slug")
+  if (!slug) return failed("자원을 찾지 못했습니다.")
 
   const parsed = parseContentForm(formData)
-  if (!parsed.ok) return { status: "error", errors: parsed.errors }
+  if (!parsed.ok) return failed(...parsed.errors)
 
-  const saved = await saveResourceContent(slug, parsed.value)
-  if (!saved.ok) return { status: "error", errors: [saved.error] }
-
-  revalidateResource(slug)
-  return { status: "saved", savedAt: Date.now() }
+  return settle(
+    await saveResourceContent(slug, parsed.value),
+    ADMIN_PATH,
+    "저장했습니다. 상세 페이지와 홈에 반영됩니다."
+  )
 }
 
 async function changeStatus(formData: FormData, status: ReviewStatus) {
   await requireAdmin()
 
-  const slug = slugOf(formData)
-  if (!slug || !(await setReviewStatus(slug, status))) return
-  revalidateResource(slug)
+  const slug = text(formData, "slug")
+  if (!slug) return
+  settle(await setReviewStatus(slug, status), ADMIN_PATH)
 }
 
 export async function markReviewed(formData: FormData) {

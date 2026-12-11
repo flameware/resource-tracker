@@ -7,15 +7,16 @@ import {
 } from "@/app/admin/exposures/actions"
 import type { AdminStock } from "@/db/admin/stocks"
 import { MARKETS, PRODUCT_TYPES } from "@/db/schema"
+import { IDLE } from "@/lib/admin/form-state"
 import { MARKET_LABEL, PRODUCT_TYPE_LABEL } from "@/lib/study"
 
+import { useFormAction } from "../use-form-action"
 import {
   ChoiceField,
   ConfirmDelete,
   FormMessage,
   SubmitButton,
   TextField,
-  useFormAction,
 } from "./controls"
 
 const MARKET_CHOICES = MARKETS.map((value) => ({
@@ -103,7 +104,7 @@ export function StockRow({ stock }: { stock: AdminStock }) {
             run={() => {
               const formData = new FormData()
               formData.set("id", String(stock.id))
-              return deleteStockAction({}, formData)
+              return deleteStockAction(IDLE, formData)
             }}
           />
         </div>

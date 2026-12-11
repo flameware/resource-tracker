@@ -7,6 +7,7 @@ import {
   type Grade,
   type ReviewStatus,
 } from "@/db/schema"
+import { oneOf } from "@/lib/admin/form-data"
 import { requireAdmin } from "@/lib/auth/guard"
 import { cn } from "@/lib/utils"
 
@@ -17,10 +18,6 @@ const STATUS_LABEL: Record<ReviewStatus, string> = {
 
 type Props = {
   searchParams: Promise<{ grade?: string; status?: string }>
-}
-
-function oneOf<T extends string>(values: readonly T[], value?: string) {
-  return values.find((v) => v === value)
 }
 
 function filterHref(grade?: Grade, status?: ReviewStatus) {
@@ -69,8 +66,8 @@ export default async function AdminContentPage({ searchParams }: Props) {
   await requireAdmin()
 
   const params = await searchParams
-  const grade = oneOf(GRADES, params.grade)
-  const status = oneOf(REVIEW_STATUSES, params.status)
+  const grade = oneOf(params.grade, GRADES)
+  const status = oneOf(params.status, REVIEW_STATUSES)
   const rows = await listResourcesForReview({ grade, reviewStatus: status })
 
   return (

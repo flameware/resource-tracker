@@ -8,6 +8,11 @@ import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm"
 
 import type { ContentInput } from "@/lib/content-form"
 
+import {
+  rejected,
+  resourcePaths,
+  type MutationResult,
+} from "../admin/mutation-result"
 import { getDb, type Db } from "../index"
 import {
   industries,
@@ -47,8 +52,6 @@ export type ResourceContent = Pick<
     year: number
   }[]
 }
-
-export type SaveResult = { ok: true } | { ok: false; error: string }
 
 /** 초안을 먼저 보여준다. 그 안에서는 원자번호 순이고 비원소 자원은 뒤에 온다. */
 export async function listResourcesForReview(
@@ -153,13 +156,13 @@ export async function saveResourceContent(
   slug: string,
   input: ContentInput,
   db: Db = getDb()
-): Promise<SaveResult> {
+): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const [resource] = await tx
       .select({ id: resources.id })
       .from(resources)
       .where(eq(resources.slug, slug))
-    if (!resource) return { ok: false, error: "자원을 찾지 못했습니다." }
+    if (!resource) return rejected("자원을 찾지 못했습니다.")
 
     const newIndustries = input.usages.flatMap(({ industry }) =>
       "id" in industry ? [] : [industry]
@@ -176,10 +179,9 @@ export async function saveResourceContent(
         )
         .limit(1)
       if (taken) {
-        return {
-          ok: false,
-          error: `산업 slug '${taken.slug}'는 이미 있습니다. 목록에서 고르세요.`,
-        }
+        return rejected(
+          `산업 slug '${taken.slug}'는 이미 있습니다. 목록에서 고르세요.`
+        )
       }
     }
 
@@ -224,20 +226,20 @@ export async function saveResourceContent(
       )
     }
 
-    return { ok: true }
+    return { ok: true, revalidate: resourcePaths([slug]) }
   })
 }
 
-/** 검수 상태를 바꾼다. 자원이 없으면 false. */
 export async function setReviewStatus(
   slug: string,
   status: ReviewStatus,
   db: Db = getDb()
-): Promise<boolean> {
+): Promise<MutationResult> {
   const updated = await db
     .update(resources)
     .set({ reviewStatus: status })
     .where(eq(resources.slug, slug))
     .returning({ id: resources.id })
-  return updated.length > 0
+  if (updated.length === 0) return rejected("자원을 찾지 못했습니다.")
+  return { ok: true, revalidate: resourcePaths([slug]) }
 }
