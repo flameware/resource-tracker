@@ -15,7 +15,9 @@ import {
 
 import * as schema from "../schema"
 import { ELEMENT_PRICING } from "../seed/catalog"
+import { NON_ELEMENTS } from "../seed/non-elements"
 import { seedElements } from "../seed/seed-elements"
+import { seedNonElements } from "../seed/seed-non-elements"
 import { createTestDb, type TestDb } from "../test-db"
 import { collectPrices } from "./collect"
 
@@ -357,5 +359,46 @@ describe("collectPrices", () => {
       { month: "2026-11-01", value: 120, status: "confirmed" },
     ])
     expect(revalidated.flat()).not.toContain("/resources/copper")
+  })
+
+  it("비원소 자원도 같은 Pink Sheet에서 수집하고 그 상세 페이지를 다시 생성한다", async () => {
+    await seedNonElements(db)
+    const headers = [...SERIES, ...NON_ELEMENTS.map((r) => r.priceSeries)]
+    const file = await pinkSheetWorkbook(
+      monthlyPrices({
+        headers,
+        rows: [
+          ["2026M10", ...headers.map((h) => (h === "Maize" ? 205.5 : 100))],
+          ["2026M11", ...headers.map((h) => (h === "Maize" ? 211.8 : 100))],
+        ],
+      })
+    )
+
+    const report = await collect({
+      pinkSheet: { file, lastModified: DECEMBER.lastModified },
+    }).run
+
+    expect(report.sources[0]).toMatchObject({
+      source: "pink_sheet",
+      outcome: "updated",
+      inserted: (12 + 15) * 2,
+    })
+    const [corn] = await db
+      .select({ id: schema.resources.id })
+      .from(schema.resources)
+      .where(eq(schema.resources.slug, "corn"))
+    expect(
+      await db
+        .select({ month: schema.prices.month, value: schema.prices.value })
+        .from(schema.prices)
+        .where(eq(schema.prices.resourceId, corn!.id))
+        .orderBy(asc(schema.prices.month))
+    ).toEqual([
+      { month: "2026-10-01", value: 205.5 },
+      { month: "2026-11-01", value: 211.8 },
+    ])
+    expect(revalidated.flat()).toEqual(
+      expect.arrayContaining(NON_ELEMENTS.map((r) => `/resources/${r.slug}`))
+    )
   })
 })
