@@ -77,8 +77,9 @@ describe("seedBGradePrices", () => {
     await seedBGradePrices(db)
 
     const lithium = await getPriceHistory("lithium", db)
-    // USGS MCS 2026 리튬 장: 배터리급 탄산리튬 연평균, 달러/톤
+    // USGS 리튬 장: 배터리급 탄산리튬 연평균, 달러/톤(2020년은 MCS 2025, 나머지는 MCS 2026)
     expect(lithium?.points).toEqual([
+      { month: "2020-12-01", value: 10_100 },
       { month: "2021-12-01", value: 11_700 },
       { month: "2022-12-01", value: 63_700 },
       { month: "2023-12-01", value: 39_000 },
@@ -87,6 +88,26 @@ describe("seedBGradePrices", () => {
     ])
     expect(lithium?.source).toContain("USGS Mineral Commodity Summaries 2026")
     expect(lithium?.source).toContain("연평균")
+  })
+
+  it("2020년 연평균은 MCS 2025에서 가져와 그 판을 출처로 적는다", async () => {
+    await seedBGradePrices(db)
+
+    const co = await resourceId(db, "Co")
+    const [row] = await db
+      .select({ value: schema.prices.value, source: schema.prices.source })
+      .from(schema.prices)
+      .where(
+        and(
+          eq(schema.prices.resourceId, co),
+          eq(schema.prices.month, "2020-12-01")
+        )
+      )
+    // USGS MCS 2025 코발트 장: U.S. spot, cathode, 달러/파운드
+    expect(row).toEqual({
+      value: 15.7,
+      source: "USGS Mineral Commodity Summaries 2025, 연평균",
+    })
   })
 
   it("두 번 돌려도 결과가 같다", async () => {
