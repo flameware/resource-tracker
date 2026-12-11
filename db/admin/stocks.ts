@@ -54,7 +54,8 @@ export async function createStock(
       return rejected(duplicate(values))
     throw error
   }
-  return { ok: true, revalidate: stockPaths([]) }
+  // 상세는 첫 요청 때 만들어지는데, 그 전에 열어 본 404가 남아 있을 수 있다.
+  return { ok: true, revalidate: stockPaths([values]) }
 }
 
 export async function updateStock(
