@@ -193,7 +193,23 @@ const pinkSheet = (priceSeries: string) =>
 const imf = (priceSeries: string) =>
   ({ priceSource: "imf", priceSeries }) as const
 const TROY_OZ_KG = 0.0311034768
-const LB_KG = 0.45359237
+const customsKr = (priceSeries: string, name: string) =>
+  ({
+    grade: "A",
+    benchmarkLabel: `한국 ${name} 수입 단가(CIF)`,
+    tradeUnit: "kg",
+    kgPerUnit: 1,
+    priceSource: "customs_kr",
+    priceSeries,
+  }) as const
+const NDFEB_MAGNET = {
+  grade: "A",
+  benchmarkLabel: "한국 영구자석 수입 단가(CIF)",
+  proxyLabel: "금속 영구자석(네오디뮴 자석)",
+  tradeUnit: "kg",
+  priceSource: "customs_kr",
+  priceSeries: "8505119000",
+} as const
 const LME = { benchmarkLabel: "LME 현물", tradeUnit: "mt", kgPerUnit: 1000 }
 const LONDON = {
   benchmarkLabel: "런던 고시 가격",
@@ -285,48 +301,34 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     kgPerUnit: 1000,
     ...imf("Silicon Lumps CIF NWE (US$/MT)"),
   },
-  // A등급: 한국 관세청 수입 실적(공공데이터포털)으로 낸 월 수입 단가(#57). 시리즈는 HS 코드다.
-  Ga: {
-    grade: "A",
-    benchmarkLabel: "한국 갈륨 수입 단가(CIF)",
-    tradeUnit: "kg",
-    kgPerUnit: 1,
-    priceSource: "customs_kr",
-    priceSeries: "8112923000",
-  },
-  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
-  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
+  // A등급: 한국 관세청 수입 실적(공공데이터포털)으로 낸 월 수입 단가(#57·#58). 시리즈는 HS 코드이고 출처
+  // 단위는 USD/kg다. 수입량 기준선은 `lib/prices/customs-kr.ts`의 MIN_MONTHLY_IMPORT_KG에 둔다.
+  Ga: customsKr("8112923000", "갈륨"),
+  Mg: customsKr("8104110000", "마그네슘"),
+  // 거래 단위를 troy oz로 두고 kg 값을 1 troy oz의 kg 수 역수로 나눠 저장한다.
   Rh: {
-    grade: "B",
-    benchmarkLabel: "미국 Engelhard 미가공 금속",
+    grade: "A",
+    benchmarkLabel: "한국 로듐 수입 단가(CIF)",
     tradeUnit: "troy oz",
     kgPerUnit: TROY_OZ_KG,
+    priceSource: "customs_kr",
+    priceSeries: "7110310000",
+    priceDivisor: 1 / TROY_OZ_KG,
   },
-  Mg: {
-    grade: "B",
-    benchmarkLabel: "미국 현물 마그네슘 금속",
-    tradeUnit: "lb",
-    kgPerUnit: LB_KG,
-  },
-  // B등급, 대리 가격(kg당 가격 없음)
+  // A등급, 관세청, 대리 가격. 텅스텐은 APT가 든 텅스텐산염, 네오디뮴·프라세오디뮴은 같은 금속 영구자석 단가를 쓴다.
   W: {
-    grade: "B",
-    benchmarkLabel: "텅스텐 정광 로테르담 창고 인도가",
-    proxyLabel: "텅스텐 정광(WO3 기준)",
-    tradeUnit: "dmtu",
-  },
-  Pr: {
-    grade: "B",
-    benchmarkLabel: "산화프라세오디뮴 99.99% FOB",
-    proxyLabel: "산화프라세오디뮴",
+    grade: "A",
+    benchmarkLabel: "한국 텅스텐산염 수입 단가(CIF)",
+    proxyLabel: "텅스텐산염(APT)",
     tradeUnit: "kg",
+    priceSource: "customs_kr",
+    priceSeries: "2841800000",
   },
-  Nd: {
-    grade: "B",
-    benchmarkLabel: "산화네오디뮴 99.5% FOB",
-    proxyLabel: "산화네오디뮴",
-    tradeUnit: "kg",
-  },
+  Nd: NDFEB_MAGNET,
+  Pr: NDFEB_MAGNET,
+  // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
+  // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
+  // B등급, 대리 가격(kg당 가격 없음)
   Tb: {
     grade: "B",
     benchmarkLabel: "산화테르븀 99.99% FOB",

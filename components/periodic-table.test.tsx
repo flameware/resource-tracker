@@ -89,8 +89,8 @@ describe("PeriodicTable", () => {
       tone: "none",
       level: "0",
     })
-    expect(found.find((l) => l.href === "/resources/rhodium")).toMatchObject({
-      label: "로듐 Rh, 원자번호 45, B등급, 5년 변동률 없음",
+    expect(found.find((l) => l.href === "/resources/terbium")).toMatchObject({
+      label: "테르븀 Tb, 원자번호 65, B등급, 5년 변동률 없음",
       tone: "none",
     })
   })

@@ -5,6 +5,7 @@ import {
   fetchImportUnitValues,
   type MonthRange,
 } from "@/lib/prices/customs-kr"
+import type { MonthlyValue } from "@/lib/prices/observations"
 
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
@@ -53,14 +54,20 @@ export async function importCustomsKr(
     .from(schema.resources)
     .where(eq(schema.resources.priceSource, "customs_kr"))
 
+  // 네오디뮴·프라세오디뮴처럼 같은 HS 코드를 쓰는 자원은 한 번만 받는다.
+  const bySeries = new Map<string, MonthlyValue[]>()
   const observations: PriceObservation[] = []
   for (const r of linked) {
-    const values = await fetchImportUnitValues(
-      r.series!,
-      months,
-      apiKey,
-      options.fetch
-    )
+    let values = bySeries.get(r.series!)
+    if (!values) {
+      values = await fetchImportUnitValues(
+        r.series!,
+        months,
+        apiKey,
+        options.fetch
+      )
+      bySeries.set(r.series!, values)
+    }
     for (const { month, value } of values) {
       observations.push({
         resourceId: r.id,

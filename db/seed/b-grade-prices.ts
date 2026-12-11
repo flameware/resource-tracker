@@ -16,7 +16,6 @@ export type AnnualPriceSeed = {
   url: string
   usgsRow: string
   annual: Record<number, number>
-  // 프라세오디뮴은 없다. 희토류 가격 표에 프라세오디뮴 산화물 행이 없다.
   mcs2025?: { url: string; annual: Record<number, number> }
 }
 
@@ -31,49 +30,6 @@ const mcs2025 = (name: string, value2020: number) => ({
 })
 
 export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
-  {
-    symbol: "Mg",
-    url: chapter("magnesium-metal"),
-    usgsRow: "Price, annual average: U.S. spot Western, dollars per pound",
-    annual: { 2021: 3.53, 2022: 7.59, 2023: 4.98, 2024: 3.52, 2025: 3.2 },
-    mcs2025: mcs2025("magnesium-metal", 2.48),
-  },
-  {
-    symbol: "Rh",
-    url: chapter("platinum-group"),
-    usgsRow: "Price, dollars per troy ounce: Rhodium (Engelhard unfabricated)",
-    annual: {
-      2021: 20_254.1,
-      2022: 15_585,
-      2023: 6_660.58,
-      2024: 4_660.44,
-      2025: 5_800,
-    },
-    mcs2025: mcs2025("platinum-group", 11_205.06),
-  },
-  {
-    symbol: "W",
-    url: chapter("tungsten"),
-    usgsRow:
-      "Price, concentrate, average in-warehouse Rotterdam, dollars per dry metric ton unit of tungsten trioxide",
-    annual: { 2021: 225, 2022: 275, 2023: 258, 2024: 252, 2025: 380 },
-    mcs2025: mcs2025("tungsten", 172),
-  },
-  {
-    symbol: "Pr",
-    url: chapter("rare-earths"),
-    usgsRow:
-      "Price, average, dollars per kilogram: Praseodymium oxide, 99.99% minimum",
-    annual: { 2021: 93, 2022: 128, 2023: 76, 2024: 56, 2025: 74 },
-  },
-  {
-    symbol: "Nd",
-    url: chapter("rare-earths"),
-    usgsRow:
-      "Price, average, dollars per kilogram: Neodymium oxide, 99.5% minimum",
-    annual: { 2021: 98, 2022: 134, 2023: 78, 2024: 56, 2025: 73 },
-    mcs2025: mcs2025("rare-earths", 49),
-  },
   {
     symbol: "Tb",
     url: chapter("rare-earths-heavy"),

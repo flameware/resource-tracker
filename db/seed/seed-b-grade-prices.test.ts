@@ -8,7 +8,7 @@ import { createTestDb, type TestDb } from "../test-db"
 import { seedBGradePrices } from "./seed-b-grade-prices"
 import { seedElements } from "./seed-elements"
 
-const B_GRADE = ["Dy", "Mg", "Nd", "Pr", "Rh", "Tb", "W"]
+const B_GRADE = ["Dy", "Tb"]
 
 async function resourceId(db: TestDb, symbol: string): Promise<number> {
   const [row] = await db
@@ -40,7 +40,7 @@ describe("seedBGradePrices", () => {
     await seedElements(db)
   })
 
-  it("B등급 자원 7개 모두에 확정된 수동 가격이 생긴다", async () => {
+  it("B등급 자원 2개 모두에 확정된 수동 가격이 생긴다", async () => {
     await seedBGradePrices(db)
 
     const rows = await db
@@ -61,47 +61,38 @@ describe("seedBGradePrices", () => {
   it("연평균을 그해 12월 값으로 넣고 출처에 연평균과 자료 이름·연도를 적는다", async () => {
     await seedBGradePrices(db)
 
-    const praseodymium = await getPriceHistory("praseodymium", db)
-    // USGS 희토류 장: 산화프라세오디뮴 99.99% 연평균, 달러/kg(MCS 2026)
-    expect(praseodymium?.points).toEqual([
-      { month: "2021-12-01", value: 93 },
-      { month: "2022-12-01", value: 128 },
-      { month: "2023-12-01", value: 76 },
-      { month: "2024-12-01", value: 56 },
-      { month: "2025-12-01", value: 74 },
+    const terbium = await getPriceHistory("terbium", db)
+    // USGS 중희토류 장: 산화테르븀 99.99% 연평균, 달러/kg(MCS 2026). 2020년은 MCS 2025 값이다.
+    expect(terbium?.points).toEqual([
+      { month: "2020-12-01", value: 670 },
+      { month: "2021-12-01", value: 1_340 },
+      { month: "2022-12-01", value: 2_050 },
+      { month: "2023-12-01", value: 1_300 },
+      { month: "2024-12-01", value: 812 },
+      { month: "2025-12-01", value: 1_010 },
     ])
-    expect(praseodymium?.source).toContain(
-      "USGS Mineral Commodity Summaries 2026"
-    )
-    expect(praseodymium?.source).toContain("연평균")
+    expect(terbium?.source).toContain("USGS Mineral Commodity Summaries 2026")
+    expect(terbium?.source).toContain("연평균")
   })
 
   it("2020년 연평균은 MCS 2025에서 가져와 그 판을 출처로 적는다", async () => {
     await seedBGradePrices(db)
 
-    const mg = await resourceId(db, "Mg")
+    const dy = await resourceId(db, "Dy")
     const [row] = await db
       .select({ value: schema.prices.value, source: schema.prices.source })
       .from(schema.prices)
       .where(
         and(
-          eq(schema.prices.resourceId, mg),
+          eq(schema.prices.resourceId, dy),
           eq(schema.prices.month, "2020-12-01")
         )
       )
-    // USGS MCS 2025 마그네슘 장: U.S. spot Western, 달러/파운드
+    // USGS MCS 2025 희토류 장: 산화디스프로슘 99.5%, 달러/kg
     expect(row).toEqual({
-      value: 2.48,
+      value: 261,
       source: "USGS Mineral Commodity Summaries 2025, 연평균",
     })
-  })
-
-  it("프라세오디뮴은 옛 판에 같은 가격 행이 없어 2021년부터만 있다", async () => {
-    await seedBGradePrices(db)
-
-    const history = await getPriceHistory("praseodymium", db)
-    expect(history?.points[0]?.month).toBe("2021-12-01")
-    expect(history?.points).toHaveLength(5)
   })
 
   it("두 번 돌려도 결과가 같다", async () => {
@@ -112,10 +103,10 @@ describe("seedBGradePrices", () => {
   })
 
   it("관리 화면에서 넣은 수동 값은 덮어쓰지 않는다", async () => {
-    const mg = await resourceId(db, "Mg")
+    const dy = await resourceId(db, "Dy")
     const saved = await saveManualPrice(
       {
-        resourceId: mg,
+        resourceId: dy,
         month: "2024-12-01",
         value: 3.21,
         source: "직접 확인",
@@ -131,14 +122,14 @@ describe("seedBGradePrices", () => {
       .from(schema.prices)
       .where(
         and(
-          eq(schema.prices.resourceId, mg),
+          eq(schema.prices.resourceId, dy),
           eq(schema.prices.month, "2024-12-01")
         )
       )
     expect(row).toEqual({ value: 3.21, source: "직접 확인" })
   })
 
-  it.each(["Co", "Li", "Mn", "Si", "Ga"])(
+  it.each(["Co", "Li", "Mn", "Si", "Ga", "Mg", "Rh", "W", "Nd", "Pr"])(
     "A등급으로 옮긴 %s에 남은 USGS 연평균 행은 지우고, 관리 화면에서 넣은 값은 둔다",
     async (symbol) => {
       const id = await resourceId(db, symbol)

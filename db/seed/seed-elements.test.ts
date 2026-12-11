@@ -1,6 +1,8 @@
 import { eq, sql } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { MIN_MONTHLY_IMPORT_KG } from "@/lib/prices/customs-kr"
+
 import * as schema from "../schema"
 import { createTestDb, type TestDb } from "../test-db"
 import { CATEGORIES, ELEMENT_CATEGORIES, ELEMENT_PRICING } from "./catalog"
@@ -82,16 +84,21 @@ describe("seedElements", () => {
       "Ga",
       "K",
       "Li",
+      "Mg",
       "Mn",
       "Mo",
+      "Nd",
       "Ni",
       "P",
       "Pb",
       "Pd",
+      "Pr",
       "Pt",
+      "Rh",
       "Si",
       "Sn",
       "U",
+      "W",
       "Zn",
     ])
 
@@ -200,22 +207,75 @@ describe("seedElements", () => {
     })
   })
 
-  it("갈륨은 관세청 HS 코드 8112923000에 연결된 kg 단위 한국 수입 단가다", async () => {
+  it("관세청 수입 단가 자원은 HS 코드에 연결되고, 로듐은 kg 값을 troy oz 단가로 바꾸며, 자석 단가는 네오디뮴·프라세오디뮴이 함께 쓴다", async () => {
     await seedElements(db)
-    const [gallium] = await db
-      .select()
+    const rows = await db
+      .select({
+        symbol: schema.resources.symbol,
+        grade: schema.resources.grade,
+        series: schema.resources.priceSeries,
+        divisor: schema.resources.priceDivisor,
+        benchmarkLabel: schema.resources.benchmarkLabel,
+        proxyLabel: schema.resources.proxyLabel,
+        tradeUnit: schema.resources.tradeUnit,
+        kgPerUnit: schema.resources.kgPerUnit,
+      })
       .from(schema.resources)
-      .where(eq(schema.resources.symbol, "Ga"))
-    expect(gallium).toMatchObject({
+      .where(eq(schema.resources.priceSource, "customs_kr"))
+    const metal = (series: string, name: string) => ({
       grade: "A",
-      priceSource: "customs_kr",
-      priceSeries: "8112923000",
-      priceDivisor: null,
-      benchmarkLabel: "한국 갈륨 수입 단가(CIF)",
+      series,
+      divisor: null,
+      benchmarkLabel: `한국 ${name} 수입 단가(CIF)`,
       proxyLabel: null,
       tradeUnit: "kg",
       kgPerUnit: 1,
     })
+    const magnet = {
+      grade: "A",
+      series: "8505119000",
+      divisor: null,
+      benchmarkLabel: "한국 영구자석 수입 단가(CIF)",
+      proxyLabel: "금속 영구자석(네오디뮴 자석)",
+      tradeUnit: "kg",
+      kgPerUnit: null,
+    }
+    expect(
+      Object.fromEntries(rows.map(({ symbol, ...r }) => [symbol, r]))
+    ).toEqual({
+      Ga: metal("8112923000", "갈륨"),
+      Mg: metal("8104110000", "마그네슘"),
+      Rh: {
+        grade: "A",
+        series: "7110310000",
+        // 1 troy oz = 0.0311034768 kg → kg당 값을 32.1507…로 나눈다.
+        divisor: expect.closeTo(32.1507466, 6),
+        benchmarkLabel: "한국 로듐 수입 단가(CIF)",
+        proxyLabel: null,
+        tradeUnit: "troy oz",
+        kgPerUnit: 0.0311034768,
+      },
+      W: {
+        grade: "A",
+        series: "2841800000",
+        divisor: null,
+        benchmarkLabel: "한국 텅스텐산염 수입 단가(CIF)",
+        proxyLabel: "텅스텐산염(APT)",
+        tradeUnit: "kg",
+        kgPerUnit: null,
+      },
+      Nd: magnet,
+      Pr: magnet,
+    })
+  })
+
+  it("관세청에 연결된 HS 코드마다 수입량 기준선이 있다", () => {
+    const series = Object.values(ELEMENT_PRICING).flatMap((p) =>
+      p.priceSource === "customs_kr" ? [p.priceSeries!] : []
+    )
+    for (const hs of series) {
+      expect(MIN_MONTHLY_IMPORT_KG[hs], hs).toBeGreaterThan(0)
+    }
   })
 
   it("우라늄은 FRED PURANUSDM에 연결되고 파운드 단위 대리 가격이다", async () => {
@@ -245,7 +305,7 @@ describe("seedElements", () => {
       })
       .from(schema.resources)
       .where(eq(schema.resources.grade, "B"))
-    expect(rows).toHaveLength(7)
+    expect(rows).toHaveLength(2)
     for (const row of rows) {
       expect(row.benchmarkLabel, row.symbol!).toBeTruthy()
       expect(row.tradeUnit, row.symbol!).toBeTruthy()
@@ -256,16 +316,8 @@ describe("seedElements", () => {
       .filter((r) => r.proxyLabel)
       .map((r) => r.symbol)
       .sort()
-    expect(proxies).toEqual(["Dy", "Nd", "Pr", "Tb", "W"])
-    // 금속 가격은 kg당 가격을 갖는다. 1 lb = 0.45359237 kg
-    expect(bySymbol.Mg).toMatchObject({
-      tradeUnit: "lb",
-      kgPerUnit: 0.45359237,
-    })
-    expect(bySymbol.Rh).toMatchObject({
-      tradeUnit: "troy oz",
-      kgPerUnit: 0.0311034768,
-    })
+    expect(proxies).toEqual(["Dy", "Tb"])
+    expect(bySymbol.Tb).toMatchObject({ tradeUnit: "kg", kgPerUnit: null })
   })
 
   it("다시 돌려도 관리자가 쓴 공부 콘텐츠는 지우지 않는다", async () => {
