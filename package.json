@@ -17,6 +17,7 @@
     "db:dev": "pglite-server --db=.pglite --port=54329 --max-connections=8",
     "db:seed": "tsx scripts/db-seed.ts",
     "db:seed:content": "tsx scripts/db-seed-content.ts",
+    "db:seed:b-prices": "tsx scripts/db-seed-b-grade-prices.ts",
     "prices:backfill": "tsx scripts/prices-backfill.ts",
     "admin:create": "tsx scripts/admin-create.ts"
   },
