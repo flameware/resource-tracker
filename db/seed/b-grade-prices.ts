@@ -16,8 +16,7 @@ export type AnnualPriceSeed = {
   url: string
   usgsRow: string
   annual: Record<number, number>
-  // 갈륨·프라세오디뮴은 없다. MCS 2020–2025의 갈륨 수입 단가는 고순도·저순도 두 행으로만 나뉘어 이 행과
-  // 기준이 다르고, 희토류 가격 표에는 프라세오디뮴 산화물 행이 없다.
+  // 프라세오디뮴은 없다. 희토류 가격 표에 프라세오디뮴 산화물 행이 없다.
   mcs2025?: { url: string; annual: Record<number, number> }
 }
 
@@ -32,12 +31,6 @@ const mcs2025 = (name: string, value2020: number) => ({
 })
 
 export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
-  {
-    symbol: "Ga",
-    url: chapter("gallium"),
-    usgsRow: "Price, average unit value of imports, dollars per kilogram",
-    annual: { 2021: 277, 2022: 432, 2023: 365, 2024: 439, 2025: 580 },
-  },
   {
     symbol: "Mg",
     url: chapter("magnesium-metal"),

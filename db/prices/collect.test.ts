@@ -7,6 +7,8 @@ import {
   seriesResponse,
   URANIUM_OBSERVATIONS,
 } from "@/lib/prices/fred.fixture"
+import { CUSTOMS_KR_API } from "@/lib/prices/customs-kr"
+import { nitemtradeXml, type ImportRow } from "@/lib/prices/customs-kr.fixture"
 import { IMF_FILE_URL } from "@/lib/prices/imf"
 import {
   externalSheet,
@@ -60,6 +62,7 @@ type Source = {
   pinkSheet?: SourceFile | "down"
   fred?: { lastUpdated: string; observations: typeof URANIUM_OBSERVATIONS }
   imf?: SourceFile
+  customsKr?: ImportRow[]
 }
 
 // 조건부 GET(If-Modified-Since)을 흉내 낸다.
@@ -85,13 +88,15 @@ function imfFile(rows: [month: string, co: number, pd: number, mo: number][]) {
   )
 }
 
-/** Pink Sheet 페이지·파일, FRED API, IMF 파일을 흉내 낸다. 없는 출처는 503이다. 부른 주소를 남긴다. */
+/** Pink Sheet 페이지·파일, FRED API, IMF 파일, 관세청 API를 흉내 낸다. 없는 출처는 503이다. 부른 주소를 남긴다. */
 function fakeSources(source: Source) {
   const calls: string[] = []
+  // 관세청 요청의 쿼리(기간·국가). 키는 남기지 않는다.
+  const customsQueries: URLSearchParams[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     calls.push(url.split("?")[0]!)
-    const { pinkSheet, fred, imf } = source
+    const { pinkSheet, fred, imf, customsKr } = source
     if (url === PINK_SHEET_PAGE_URL) {
       if (pinkSheet === "down" || !pinkSheet) {
         return new Response("unavailable", { status: 503 })
@@ -106,6 +111,16 @@ function fakeSources(source: Source) {
         ? serveFile(imf, init)
         : new Response("unavailable", { status: 503 })
     }
+    if (url.startsWith(CUSTOMS_KR_API)) {
+      if (!customsKr) return new Response("unavailable", { status: 503 })
+      const query = new URL(url).searchParams
+      query.delete("serviceKey")
+      customsQueries.push(query)
+      const country = query.get("cntyCd")
+      return new Response(
+        nitemtradeXml(customsKr.filter((row) => row[1] === country))
+      )
+    }
     if (url.startsWith(FRED_API) && fred) {
       const path = new URL(url).pathname.replace(/^\/fred\//, "")
       const body =
@@ -116,7 +131,7 @@ function fakeSources(source: Source) {
     }
     throw new Error(`unexpected ${url}`)
   }
-  return { fetch: fetch as typeof globalThis.fetch, calls }
+  return { fetch: fetch as typeof globalThis.fetch, calls, customsQueries }
 }
 
 let db: TestDb
@@ -128,17 +143,26 @@ beforeEach(async () => {
   revalidated = []
 })
 
-function collect(source: Source, { apiKey = API_KEY as string | null } = {}) {
+function collect(
+  source: Source,
+  {
+    apiKey = API_KEY as string | null,
+    customsKrKey = "customs-key" as string | null,
+    now = new Date("2026-12-11T00:00:00Z"),
+  } = {}
+) {
   const fake = fakeSources(source)
   const run = collectPrices(
     {
       fredApiKey: apiKey ?? undefined,
+      customsKrApiKey: customsKrKey ?? undefined,
+      now,
       fetch: fake.fetch,
       revalidate: (paths) => revalidated.push(paths),
     },
     db
   )
-  return { run, calls: fake.calls }
+  return { run, calls: fake.calls, customsQueries: fake.customsQueries }
 }
 
 async function logs() {
@@ -200,6 +224,7 @@ describe("collectPrices", () => {
       { source: "pink_sheet", outcome: "updated", inserted: 24 },
       { source: "fred", outcome: "unchanged", sourceUpdatedOn: "2026-12-08" },
       { source: "imf", outcome: "failed" },
+      { source: "customs_kr", outcome: "failed" },
     ])
     expect(revalidated).toHaveLength(1)
     expect(revalidated[0]!.sort()).toEqual(
@@ -247,7 +272,7 @@ describe("collectPrices", () => {
       value: 300,
       status: "held",
     })
-    expect((await logs()).at(-3)).toMatchObject({
+    expect((await logs()).at(-4)).toMatchObject({
       source: "pink_sheet",
       outcome: "updated",
       sourceUpdatedOn: "2027-01-05",
@@ -273,8 +298,9 @@ describe("collectPrices", () => {
       { source: "pink_sheet", outcome: "unchanged" },
       { source: "fred", outcome: "unchanged" },
       { source: "imf", outcome: "failed" },
+      { source: "customs_kr", outcome: "failed" },
     ])
-    expect((await logs()).slice(-3, -1)).toMatchObject([
+    expect((await logs()).slice(-4, -2)).toMatchObject([
       {
         source: "pink_sheet",
         outcome: "unchanged",
@@ -319,6 +345,7 @@ describe("collectPrices", () => {
       { source: "pink_sheet", outcome: "failed" },
       { source: "fred", outcome: "updated", inserted: 6 },
       { source: "imf", outcome: "failed" },
+      { source: "customs_kr", outcome: "failed" },
     ])
     expect(await logs()).toMatchObject([
       {
@@ -329,6 +356,11 @@ describe("collectPrices", () => {
       { source: "fred", outcome: "updated" },
       {
         source: "imf",
+        outcome: "failed",
+        message: expect.stringContaining("503"),
+      },
+      {
+        source: "customs_kr",
         outcome: "failed",
         message: expect.stringContaining("503"),
       },
@@ -357,6 +389,7 @@ describe("collectPrices", () => {
         message: "FRED_API_KEY is not set; FRED skipped",
       },
       { source: "imf", outcome: "failed" },
+      { source: "customs_kr", outcome: "failed" },
     ])
     expect(calls.some((url) => url.startsWith(FRED_API))).toBe(false)
   })
@@ -474,5 +507,54 @@ describe("collectPrices", () => {
     })
     expect(await Promise.all(["Co", "Pd", "Mo"].map(pricesOf))).toEqual(stored)
     expect(revalidated).toEqual([])
+  })
+
+  it("관세청 갈륨 수입 단가는 전월까지 최근 12개월을 매번 다시 받아 넣고 갈륨 상세를 다시 생성한다", async () => {
+    const { run, customsQueries } = collect({
+      customsKr: [
+        ["2026.01", "CN", 90_079, 71],
+        ["2026.03", "CN", 17_550, 40],
+        ["2026.03", "JP", 30_450, 30],
+        ["2026.10", "CN", 18_000, 5],
+      ],
+    })
+    const report = await run
+
+    expect(report.sources.at(-1)).toMatchObject({
+      source: "customs_kr",
+      outcome: "updated",
+      inserted: 2,
+    })
+    expect(await pricesOf("Ga")).toEqual([
+      // 90,079 ÷ 71
+      {
+        month: "2026-01-01",
+        value: expect.closeTo(1_268.718, 3),
+        status: "confirmed",
+      },
+      // (17,550 + 30,450) ÷ 70 = 685.71: 1월(1,268.72) 대비 46% 하락이라 보류하지 않는다.
+      {
+        month: "2026-03-01",
+        value: expect.closeTo(685.714, 3),
+        status: "confirmed",
+      },
+    ])
+    const windows = customsQueries.map(
+      (q) => `${q.get("strtYymm")}-${q.get("endYymm")}`
+    )
+    expect(new Set(windows)).toEqual(new Set(["202512-202611"]))
+    expect(revalidated.flat()).toContain("/resources/gallium")
+  })
+
+  it("관세청 키가 없으면 관세청만 건너뛰고 이유를 남긴다", async () => {
+    const { run, calls } = collect({}, { customsKrKey: null })
+    const report = await run
+
+    expect(report.sources.at(-1)).toMatchObject({
+      source: "customs_kr",
+      outcome: "failed",
+      message: "DATA_GO_KR_SERVICE_KEY is not set; customs_kr skipped",
+    })
+    expect(calls.some((url) => url.startsWith(CUSTOMS_KR_API))).toBe(false)
   })
 })

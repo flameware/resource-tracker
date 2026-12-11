@@ -79,6 +79,7 @@ describe("seedElements", () => {
       "Co",
       "Cu",
       "Fe",
+      "Ga",
       "K",
       "Li",
       "Mn",
@@ -199,6 +200,24 @@ describe("seedElements", () => {
     })
   })
 
+  it("갈륨은 관세청 HS 코드 8112923000에 연결된 kg 단위 한국 수입 단가다", async () => {
+    await seedElements(db)
+    const [gallium] = await db
+      .select()
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "Ga"))
+    expect(gallium).toMatchObject({
+      grade: "A",
+      priceSource: "customs_kr",
+      priceSeries: "8112923000",
+      priceDivisor: null,
+      benchmarkLabel: "한국 갈륨 수입 단가(CIF)",
+      proxyLabel: null,
+      tradeUnit: "kg",
+      kgPerUnit: 1,
+    })
+  })
+
   it("우라늄은 FRED PURANUSDM에 연결되고 파운드 단위 대리 가격이다", async () => {
     await seedElements(db)
     const [uranium] = await db
@@ -226,7 +245,7 @@ describe("seedElements", () => {
       })
       .from(schema.resources)
       .where(eq(schema.resources.grade, "B"))
-    expect(rows).toHaveLength(8)
+    expect(rows).toHaveLength(7)
     for (const row of rows) {
       expect(row.benchmarkLabel, row.symbol!).toBeTruthy()
       expect(row.tradeUnit, row.symbol!).toBeTruthy()
@@ -243,7 +262,6 @@ describe("seedElements", () => {
       tradeUnit: "lb",
       kgPerUnit: 0.45359237,
     })
-    expect(bySymbol.Ga).toMatchObject({ tradeUnit: "kg", kgPerUnit: 1 })
     expect(bySymbol.Rh).toMatchObject({
       tradeUnit: "troy oz",
       kgPerUnit: 0.0311034768,
