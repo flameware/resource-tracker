@@ -6,7 +6,8 @@ import { nitemtradeXml, type ImportRow } from "@/lib/prices/customs-kr.fixture"
 import * as schema from "../schema"
 import { seedElements } from "../seed/seed-elements"
 import { createTestDb, type TestDb } from "../test-db"
-import { CustomsKrKeyMissingError, importCustomsKr } from "./customs-kr"
+import { importCustomsKr } from "./customs-kr"
+import { SourceKeyMissingError } from "./fetch-log"
 
 let db: TestDb
 
@@ -144,6 +145,60 @@ describe("importCustomsKr", () => {
     expect((await galliumPrices()).map((p) => p.value)).toEqual([400])
   })
 
+  it("다시 받은 달의 수입량이 정정돼 기준선 미만이 되면 그 달의 자동 값을 지우고 수동 값은 둔다", async () => {
+    const months = { from: "2024-01", to: "2024-12" }
+    await importCustomsKr(
+      {
+        apiKey: "key",
+        months,
+        fetch: fakeApi([
+          ["2024.09", "CN", 380_140, 1000],
+          ["2024.10", "CN", 785_380, 2000],
+        ]).fetch,
+      },
+      db
+    )
+    const [gallium] = await db
+      .select({ id: schema.resources.id })
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "Ga"))
+    await db.insert(schema.prices).values({
+      resourceId: gallium!.id,
+      month: "2024-11-01",
+      value: 500,
+      source: "관리자 입력",
+      inputMethod: "manual",
+      status: "confirmed",
+    })
+
+    const run = await importCustomsKr(
+      {
+        apiKey: "key",
+        months,
+        fetch: fakeApi([
+          ["2024.09", "CN", 380_140, 1000],
+          // 10월은 2t이 아니라 20kg이었다. 11월도 기준선 미만이지만 수동 값이다.
+          ["2024.10", "CN", 7_800, 20],
+          ["2024.11", "CN", 4_000, 10],
+        ]).fetch,
+      },
+      db
+    )
+
+    expect(run.result).toMatchObject({ inserted: 0, revised: 1 })
+    expect(run.result.changedResourceIds).toEqual([gallium!.id])
+    expect(await galliumPrices()).toEqual([
+      { month: "2024-09-01", value: 380.14, ...auto },
+      {
+        month: "2024-11-01",
+        value: 500,
+        source: "관리자 입력",
+        inputMethod: "manual",
+        status: "confirmed",
+      },
+    ])
+  })
+
   it("키가 없으면 API를 부르지 않고 키 없음 에러를 던진다", async () => {
     const api = fakeApi([])
 
@@ -156,7 +211,7 @@ describe("importCustomsKr", () => {
         },
         db
       )
-    ).rejects.toThrow(CustomsKrKeyMissingError)
+    ).rejects.toThrow(SourceKeyMissingError)
     expect(api.requests).toEqual([])
   })
 })

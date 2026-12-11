@@ -32,7 +32,6 @@ describe("downloadImf", () => {
 
     const file = await downloadImf(fetch)
 
-    expect(file.url).toBe(IMF_FILE_URL)
     expect(file.lastModified?.toISOString()).toBe("2026-10-02T12:36:47.000Z")
     expect(file.updatedOn).toBe("2026-10-02")
     expect([...file.data]).toEqual([1, 2, 3])

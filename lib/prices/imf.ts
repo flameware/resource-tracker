@@ -4,6 +4,8 @@
  */
 import { readSheet, SheetNotFoundError } from "read-excel-file/node"
 
+import { downloadIfModified, type DownloadedFile } from "./download"
+import { parseSheetMonth } from "./months"
 import type { MonthlyValue } from "./observations"
 
 const SHEET = "External"
@@ -21,16 +23,11 @@ export class ImfError extends Error {
   override name = "ImfError"
 }
 
-export type ImfFile = {
-  url: string
-  /** 응답의 Last-Modified. 헤더가 없거나 읽을 수 없으면 null. */
-  lastModified: Date | null
+export type ImfFile = DownloadedFile & {
   /** Last-Modified의 UTC 날짜(`YYYY-MM-DD`). 파일 안에 갱신일이 없어 이것을 출처 갱신일로 쓴다. */
   updatedOn: string | null
-  data: Uint8Array
 }
 
-/** `since`를 주면 조건부 GET을 보내고, 파일이 그 뒤로 바뀌지 않았으면(304) 내려받지 않고 null이다. */
 export function downloadImf(fetchImpl?: typeof fetch): Promise<ImfFile>
 export function downloadImf(
   fetchImpl: typeof fetch,
@@ -40,47 +37,23 @@ export async function downloadImf(
   fetchImpl: typeof fetch = fetch,
   since: Date | null = null
 ): Promise<ImfFile | null> {
-  const headers: Record<string, string> = { "user-agent": USER_AGENT }
-  if (since) headers["if-modified-since"] = since.toUTCString()
-  const response = await fetchImpl(IMF_FILE_URL, {
-    redirect: "follow",
-    headers,
+  const file = await downloadIfModified(fetchImpl, IMF_FILE_URL, since, {
+    headers: { "user-agent": USER_AGENT },
+    error: (message) => new ImfError(message),
   })
-  if (response.status === 304) return null
-  if (!response.ok) {
-    throw new ImfError(`GET ${IMF_FILE_URL} returned ${response.status}`)
-  }
-  const header = response.headers.get("last-modified")
-  const parsed = header ? new Date(header) : null
-  const lastModified = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null
-  return {
-    url: IMF_FILE_URL,
-    lastModified,
-    updatedOn: lastModified?.toISOString().slice(0, 10) ?? null,
-    data: new Uint8Array(await response.arrayBuffer()),
-  }
-}
-
-function parseMonth(cell: unknown, excelRow: number): string {
-  const match =
-    typeof cell === "string" ? /^(\d{4})M(\d{1,2})$/.exec(cell.trim()) : null
-  const month = match ? Number(match[2]) : 0
-  if (!match || month < 1 || month > 12) {
-    throw new ImfError(
-      `row ${excelRow}: month is not YYYYMm: ${JSON.stringify(cell)}`
-    )
-  }
-  return `${match[1]}-${String(month).padStart(2, "0")}-01`
+  return (
+    file && {
+      ...file,
+      updatedOn: file.lastModified?.toISOString().slice(0, 10) ?? null,
+    }
+  )
 }
 
 function labels(row: unknown[] | undefined): (string | null)[] {
   return (row ?? []).map((c) => (typeof c === "string" ? c.trim() : null))
 }
 
-/**
- * 시리즈 이름마다 1행(IMF 코드)에서 먼저 찾고, 없으면 2행(설명)에서 찾는다. 코드가 없는 열은 설명으로 부른다.
- * 둘 중 어디서든 여러 열이 맞으면 어느 열인지 알 수 없어 실패한다.
- */
+// 코드가 없는 열이 있어 설명으로도 찾는다. 여러 열이 맞으면 어느 열인지 알 수 없어 실패한다.
 function findColumn(rows: unknown[][], name: string): number {
   for (const r of [CODE_ROW, DESCRIPTION_ROW]) {
     const row = labels(rows[r])
@@ -120,7 +93,12 @@ export async function parseImf(
   for (let r = FIRST_DATA_ROW; r < rows.length; r++) {
     const row = rows[r]!
     if (row.every((cell) => cell === null || cell === "")) continue
-    const month = parseMonth(row[0], r + 1)
+    const month = parseSheetMonth(row[0])
+    if (!month) {
+      throw new ImfError(
+        `row ${r + 1}: month is not YYYYMm: ${JSON.stringify(row[0])}`
+      )
+    }
     for (const { name, index } of columns) {
       const cell = row[index]
       const value = typeof cell === "number" && cell > 0 ? cell : null

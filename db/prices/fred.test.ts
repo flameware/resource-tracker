@@ -14,7 +14,8 @@ import * as schema from "../schema"
 import { seedElements } from "../seed/seed-elements"
 import { createTestDb, type TestDb } from "../test-db"
 import { withFetchLog } from "./fetch-log"
-import { FredKeyMissingError, importFred } from "./fred"
+import { SourceKeyMissingError } from "./fetch-log"
+import { importFred } from "./fred"
 
 let db: TestDb
 
@@ -110,7 +111,7 @@ describe("importFred", () => {
           importFred({ apiKey: undefined, holdLargeMoves: false, fetch }, db),
         db
       )
-    ).rejects.toThrow(FredKeyMissingError)
+    ).rejects.toThrow(SourceKeyMissingError)
 
     expect(calls).toEqual([])
     expect(await db.$count(schema.prices)).toBe(0)

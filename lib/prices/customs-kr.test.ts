@@ -38,7 +38,7 @@ describe("fetchImportUnitValues", () => {
       ["2024.10", "US", 121, 1],
     ])
 
-    const values = await fetchImportUnitValues(
+    const { values } = await fetchImportUnitValues(
       "8112923000",
       { from: "2024-09", to: "2024-10" },
       KEY,
@@ -63,7 +63,7 @@ describe("fetchImportUnitValues", () => {
       ["2026.11", "US", 258, 0],
     ])
 
-    const values = await fetchImportUnitValues(
+    const { values } = await fetchImportUnitValues(
       "8112923000",
       { from: "2026-01", to: "2026-11" },
       KEY,
@@ -72,10 +72,26 @@ describe("fetchImportUnitValues", () => {
 
     expect(values).toEqual([{ month: "2026-01-01", value: 1300 }])
   })
+  it("수입은 있었지만 기준선 미만이라 값을 내지 않은 달을 따로 알려 준다", async () => {
+    const api = fakeApi([
+      ["2026.01", "CN", 65_000, 50],
+      ["2026.10", "DE", 158_400, 44],
+      ["2026.11", "US", 258, 0],
+    ])
+
+    const { belowBaseline } = await fetchImportUnitValues(
+      "8112923000",
+      { from: "2026-01", to: "2026-11" },
+      KEY,
+      api.fetch
+    )
+
+    expect(belowBaseline).toEqual(["2026-10-01", "2026-11-01"])
+  })
   it("수입량 기준선은 시리즈마다 다르다: 로듐은 월 40kg도 값을 낸다", async () => {
     const api = fakeApi([["2026.11", "ZA", 11_600_000, 40]])
 
-    const values = await fetchImportUnitValues(
+    const { values } = await fetchImportUnitValues(
       "7110310000",
       { from: "2026-11", to: "2026-11" },
       KEY,
@@ -105,7 +121,7 @@ describe("fetchImportUnitValues", () => {
       ["2026.02", "JP", 25_000, 100],
     ])
 
-    const values = await fetchImportUnitValues(
+    const { values } = await fetchImportUnitValues(
       "8112923000",
       { from: "2024-03", to: "2026-02" },
       KEY,
@@ -172,7 +188,7 @@ describe("fetchImportUnitValues", () => {
       }
     }) as typeof globalThis.fetch
 
-    const values = await fetchImportUnitValues(
+    const { values } = await fetchImportUnitValues(
       "8112923000",
       { from: "2026-01", to: "2026-11" },
       KEY,

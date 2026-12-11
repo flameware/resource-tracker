@@ -572,4 +572,81 @@ describe("collectPrices", () => {
     })
     expect(calls.some((url) => url.startsWith(CUSTOMS_KR_API))).toBe(false)
   })
+
+  describe("시간 상한", () => {
+    /** Pink Sheet 페이지가 끊길 때까지 응답하지 않고, 나머지는 fakeSources를 따른다. */
+    function hangingPinkSheet(source: Source) {
+      const fake = fakeSources(source)
+      const fetch = (input: string | URL | Request, init?: RequestInit) =>
+        String(input) === PINK_SHEET_PAGE_URL
+          ? new Promise<Response>((_, reject) =>
+              init?.signal?.addEventListener("abort", () =>
+                reject(init.signal!.reason)
+              )
+            )
+          : fake.fetch(input, init)
+      return fetch as typeof globalThis.fetch
+    }
+
+    function collectWithin(
+      source: Source,
+      timeouts: NonNullable<Parameters<typeof collectPrices>[0]["timeouts"]>
+    ) {
+      return collectPrices(
+        {
+          fredApiKey: API_KEY,
+          customsKrApiKey: "customs-key",
+          now: new Date("2026-12-11T00:00:00Z"),
+          fetch: hangingPinkSheet(source),
+          revalidate: (paths) => revalidated.push(paths),
+          timeouts,
+        },
+        db
+      )
+    }
+
+    it("출처마다 상한이 따로 있어, 한 출처가 상한까지 걸려도 다음 출처는 제 상한을 쓴다", async () => {
+      const report = await collectWithin(
+        { fred: FRED_DECEMBER },
+        {
+          totalMs: 10_000,
+          perSourceMs: {
+            pink_sheet: 50,
+            fred: 5_000,
+            imf: 5_000,
+            customs_kr: 5_000,
+          },
+        }
+      )
+
+      expect(report.sources.slice(0, 2)).toMatchObject([
+        { source: "pink_sheet", outcome: "failed" },
+        { source: "fred", outcome: "updated" },
+      ])
+    })
+
+    it("전체 시간을 다 쓰면 남은 출처는 부르지 않고 시간 초과로 남긴다", async () => {
+      const report = await collectWithin(
+        { fred: FRED_DECEMBER },
+        {
+          totalMs: 50,
+          perSourceMs: {
+            pink_sheet: 5_000,
+            fred: 5_000,
+            imf: 5_000,
+            customs_kr: 5_000,
+          },
+        }
+      )
+
+      expect(report.sources).toMatchObject([
+        { source: "pink_sheet", outcome: "failed" },
+        ...["fred", "imf", "customs_kr"].map((source) => ({
+          source,
+          outcome: "failed",
+          message: expect.stringContaining("time budget"),
+        })),
+      ])
+    })
+  })
 })
