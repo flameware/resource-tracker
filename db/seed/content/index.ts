@@ -1,5 +1,6 @@
 import { aluminium } from "./aluminium"
 import { copper } from "./copper"
+import { ENERGY_WOOD_FERTILIZER_CONTENT } from "./energy-wood-fertilizer"
 import { gold } from "./gold"
 import { iron } from "./iron"
 import { lead } from "./lead"
@@ -27,4 +28,5 @@ export const CONTENT: readonly ContentSeed[] = [
   potassium,
   phosphorus,
   uranium,
+  ...ENERGY_WOOD_FERTILIZER_CONTENT,
 ]
