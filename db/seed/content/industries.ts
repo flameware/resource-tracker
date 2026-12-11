@@ -1,5 +1,8 @@
+import { BATTERY_LIGHT_METALS_INDUSTRIES } from "./industries-battery-light-metals"
 import { ENERGY_INDUSTRIES } from "./industries-energy"
 import { GRAIN_SOFT_INDUSTRIES } from "./industries-grain-soft"
+import { RARE_EARTH_INDUSTRIES } from "./industries-rare-earths"
+import { TECH_ALLOY_PGM_INDUSTRIES } from "./industries-tech-alloy-pgm"
 
 export const INDUSTRIES = [
   { slug: "construction", nameKo: "건설" },
@@ -42,8 +45,12 @@ export const INDUSTRIES = [
   { slug: "steel", nameKo: "철강" },
   { slug: "fertilizer", nameKo: "비료" },
   { slug: "nuclear-power", nameKo: "원자력 발전" },
+  { slug: "ceramics-glass", nameKo: "세라믹·유리" },
   ...ENERGY_INDUSTRIES,
   ...GRAIN_SOFT_INDUSTRIES,
+  ...BATTERY_LIGHT_METALS_INDUSTRIES,
+  ...RARE_EARTH_INDUSTRIES,
+  ...TECH_ALLOY_PGM_INDUSTRIES,
 ] as const satisfies readonly {
   slug: string
   nameKo: string

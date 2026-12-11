@@ -16,7 +16,8 @@ export type AnnualPriceSeed = {
   url: string
   usgsRow: string
   annual: Record<number, number>
-  // 갈륨·프라세오디뮴은 MCS 2025에 같은 가격 행이 없어 2020년 값이 없다.
+  // 갈륨·프라세오디뮴은 없다. MCS 2020–2025의 갈륨 수입 단가는 고순도·저순도 두 행으로만 나뉘어 이 행과
+  // 기준이 다르고, 희토류 가격 표에는 프라세오디뮴 산화물 행이 없다.
   mcs2025?: { url: string; annual: Record<number, number> }
 }
 

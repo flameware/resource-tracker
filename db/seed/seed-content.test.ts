@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { getResource } from "../queries/resources"
 import * as schema from "../schema"
 import { createTestDb, type TestDb } from "../test-db"
+import { ELEMENT_PRICING } from "./catalog"
 import { CONTENT } from "./content"
 import type { ContentSeed } from "./content/types"
 import { seedContent } from "./seed-content"
@@ -287,9 +288,11 @@ describe("A등급 콘텐츠 초안", () => {
   ]
   const label = (c: ContentSeed) => c.symbol ?? c.slug
 
-  it("원소 A등급 13개 자원마다 파일이 하나씩 있다", () => {
+  it("A등급 원소 콘텐츠 파일은 정확히 13개 자원에 하나씩 있다", () => {
     const symbols = CONTENT.flatMap((c) => (c.symbol ? [c.symbol] : []))
-    expect(symbols.sort()).toEqual(ELEMENTS)
+    const aGrade = symbols.filter((s) => ELEMENT_PRICING[s]?.grade === "A")
+    expect(aGrade.sort()).toEqual(ELEMENTS)
+    expect(new Set(symbols).size).toBe(symbols.length)
   })
 
   it("에너지·목재·비료 6개 자원마다 파일이 하나씩 있다", () => {
