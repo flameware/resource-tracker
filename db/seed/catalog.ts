@@ -301,10 +301,15 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     kgPerUnit: 1000,
     ...imf("Silicon Lumps CIF NWE (US$/MT)"),
   },
-  // A등급: 한국 관세청 수입 실적(공공데이터포털)으로 낸 월 수입 단가(#57·#58). 시리즈는 HS 코드이고 출처
+  // A등급: 한국 관세청 수입 실적(공공데이터포털)으로 낸 월 수입 단가(#57·#58·#59). 시리즈는 HS 코드이고 출처
   // 단위는 USD/kg다. 수입량 기준선은 `lib/prices/customs-kr.ts`의 MIN_MONTHLY_IMPORT_KG에 둔다.
   Ga: customsKr("8112923000", "갈륨"),
   Mg: customsKr("8104110000", "마그네슘"),
+  // #59: 가격이 없던 C등급에서 올린 자원
+  In: customsKr("8112925000", "인듐"),
+  Sb: customsKr("8110100000", "안티몬"),
+  Nb: customsKr("8112926000", "니오븀"),
+  Ge: customsKr("8112921000", "게르마늄"),
   // 거래 단위를 troy oz로 두고 kg 값을 1 troy oz의 kg 수 역수로 나눠 저장한다.
   Rh: {
     grade: "A",
