@@ -1,7 +1,4 @@
-/**
- * 원소·비원소 시드가 함께 쓰는 적재 단계. 시드가 정본인 열(정체성, 등급·가격 지표)만 덮어쓰고,
- * 공부 콘텐츠와 검수 상태는 건드리지 않는다. 카테고리 연결은 넘긴 자원 것만 지우고 다시 넣는다.
- */
+// 시드가 정본인 열(정체성, 등급·가격 지표)만 덮어쓰고 공부 콘텐츠와 검수 상태는 건드리지 않는다.
 import { inArray, sql } from "drizzle-orm"
 
 import type { Db } from "../index"
@@ -58,7 +55,7 @@ export async function upsertResources(
     .returning({ id: schema.resources.id, slug: schema.resources.slug })
 }
 
-/** `categoriesOf(slug)`는 [주 카테고리, ...보조 카테고리]다. 연결 수를 돌려준다. */
+// `categoriesOf(slug)`는 [주 카테고리, ...보조 카테고리]다.
 export async function relinkCategories(
   tx: Tx,
   resources: { id: number; slug: string }[],
