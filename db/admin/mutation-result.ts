@@ -3,10 +3,11 @@ import { stockDetailHref } from "@/lib/stocks"
 
 import type { Market, ResourceKind } from "../schema"
 
-export type MutationResult =
-  { ok: true; revalidate: string[] } | { ok: false; error: string }
+export type Failure = { ok: false; error: string }
 
-export function rejected(error: string): MutationResult {
+export type MutationResult = { ok: true; revalidate: string[] } | Failure
+
+export function rejected(error: string): Failure {
   return { ok: false, error }
 }
 

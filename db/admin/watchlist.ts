@@ -5,7 +5,10 @@ import type { ChangeSummary } from "@/lib/prices/change-rate"
 import { getDb, type Db } from "../index"
 import { listChangeSummaries } from "../queries/prices"
 import { resources, watchlist } from "../schema"
-import { rejected, type MutationResult } from "./mutation-result"
+import type { MutationResult } from "./mutation-result"
+import { withResource } from "./resource-lookup"
+
+const WATCHLIST_PATH = "/admin/watchlist"
 
 export type WatchedResource = {
   slug: string
@@ -14,27 +17,20 @@ export type WatchedResource = {
   change: ChangeSummary | null
 }
 
-// 관심 여부는 공개 페이지에 나오지 않으므로 다시 만들 공개 경로가 없다.
+// 관심 여부는 공개 페이지에 나오지 않아 관심 목록 화면만 다시 만든다.
 export async function setWatched(
   slug: string,
   watched: boolean,
   db: Db = getDb()
 ): Promise<MutationResult> {
-  const [resource] = await db
-    .select({ id: resources.id })
-    .from(resources)
-    .where(eq(resources.slug, slug))
-  if (!resource) return rejected("자원을 찾을 수 없습니다.")
-
-  if (watched) {
-    await db
-      .insert(watchlist)
-      .values({ resourceId: resource.id })
-      .onConflictDoNothing()
-  } else {
-    await db.delete(watchlist).where(eq(watchlist.resourceId, resource.id))
-  }
-  return { ok: true, revalidate: [] }
+  return withResource(slug, db, async (resourceId) => {
+    if (watched) {
+      await db.insert(watchlist).values({ resourceId }).onConflictDoNothing()
+    } else {
+      await db.delete(watchlist).where(eq(watchlist.resourceId, resourceId))
+    }
+    return { ok: true, revalidate: [WATCHLIST_PATH] } as const
+  })
 }
 
 export async function isWatched(
