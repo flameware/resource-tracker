@@ -3,7 +3,6 @@ import { notFound } from "next/navigation"
 import { cache } from "react"
 
 import { ResourceDetailView } from "@/components/resource-detail"
-import { SiteNav } from "@/components/site-nav"
 import { getPriceHistory } from "@/db/queries/prices"
 import { getResource, listResourceSlugs } from "@/db/queries/resources"
 
@@ -37,8 +36,7 @@ export default async function ResourcePage({ params }: Props) {
   if (!resource) notFound()
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
-      <SiteNav />
+    <main className="mx-auto flex max-w-3xl flex-col px-4 py-6 sm:px-6">
       <ResourceDetailView resource={resource} prices={prices} />
     </main>
   )

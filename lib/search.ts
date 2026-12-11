@@ -1,4 +1,5 @@
 import type { Market, ProductType } from "@/db/schema"
+import { stockDetailHref } from "@/lib/stocks"
 
 export type ResourceEntry = {
   slug: string
@@ -64,5 +65,5 @@ export function resourceHref(resource: Pick<ResourceEntry, "slug">): string {
 export function stockHref(
   stock: Pick<StockEntry, "market" | "ticker">
 ): string {
-  return `/stocks/${stock.market}/${encodeURIComponent(stock.ticker)}`
+  return stockDetailHref(stock.market, stock.ticker)
 }

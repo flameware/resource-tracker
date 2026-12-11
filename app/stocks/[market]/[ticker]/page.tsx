@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 
-import { SiteNav } from "@/components/site-nav"
 import { StockDetailView } from "@/components/stock-detail"
 import { getStock, listStockParams } from "@/db/queries/stocks"
 import { parseMarketSegment } from "@/lib/stocks"
@@ -35,7 +34,6 @@ export default async function StockPage({ params }: Props) {
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
-      <SiteNav />
       <StockDetailView stock={stock} />
     </main>
   )
