@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import type { StockDetail, StockExposure } from "@/db/queries/stocks"
+import { resourceHref } from "@/lib/elements"
 import {
   INTENSITY_LABEL,
   MARKET_LABEL,
@@ -55,7 +56,7 @@ export function StockDetailView({ stock }: { stock: StockDetail }) {
                 className="flex flex-col gap-2 rounded-lg border bg-card px-3 py-2.5"
               >
                 <Link
-                  href={`/resources/${resource.slug}`}
+                  href={resourceHref(resource.slug)}
                   className="w-fit font-medium underline-offset-2 hover:underline"
                 >
                   {resource.nameKo}

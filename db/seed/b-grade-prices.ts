@@ -1,17 +1,5 @@
-/**
- * B등급 자원 14개의 공개 자료 기반 초기 가격(#37). 출처는 USGS Mineral Commodity Summaries
- * 2026(2026년 2월 발간)의 각 장 'Salient Statistics—United States' 표에 있는 가격 행이다.
- * 2021–2025년 연평균이고 2025년은 USGS 추정치(e)다.
- *
- * 2020년 값은 한 판 앞인 MCS 2025의 같은 행에서 가져와 `mcs2025`에 따로 둔다. 두 판이 2021–2024년을
- * 다르게 적으면 MCS 2026 값을 쓴다. 같은 가격 행이 MCS 2025에 없는 자원은 2020년 값을 비워 둔다
- * (갈륨은 MCS 2025가 고순도·저순도 수입 단가로 나눠 적어 행이 다르고, 프라세오디뮴은 행이 없다).
- *
- * 값은 USGS 표 그대로다. 단위도 USGS가 쓰는 것을 그대로 따른다. 다만 규소는 USGS가 센트/파운드로
- * 적으므로 100으로 나눠 달러/파운드로 적었다(월 가격은 달러로 적는다).
- *
- * 자원별 가격 지표·거래 단위·kg 환산 계수는 `catalog.ts`의 `ELEMENT_PRICING`에 있다.
- */
+// USGS MCS 2026 각 장 가격 행의 2021–2025 연평균(2025는 추정치), 2020은 MCS 2025 같은 행.
+// 두 판이 다르면 MCS 2026을 따르고, 규소만 센트/파운드를 달러/파운드로 바꿨다.
 
 export const USGS_MCS_2026 = {
   name: "USGS Mineral Commodity Summaries 2026",
@@ -25,17 +13,13 @@ export const USGS_MCS_2025 = {
 
 export type AnnualPriceSeed = {
   symbol: string
-  /** MCS 2026의 장 PDF. */
   url: string
-  /** 표의 가격 행 이름(USGS 원문). */
   usgsRow: string
-  /** 연도 → 연평균(달러, 거래 단위당). MCS 2026 값. */
   annual: Record<number, number>
-  /** MCS 2025에서 가져온 2020년 연평균과 그 장 PDF. */
+  // 갈륨·프라세오디뮴은 MCS 2025에 같은 가격 행이 없어 2020년 값이 없다.
   mcs2025?: { url: string; annual: Record<number, number> }
 }
 
-/** 2025년 값은 USGS 추정치다. */
 export const ESTIMATED_YEAR = 2025
 
 const chapter = (name: string) =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { resourceHref, search, stockHref, type SearchCatalog } from "./search"
+import { search, type SearchCatalog } from "./search"
 
 const CATALOG: SearchCatalog = {
   resources: [
@@ -77,17 +77,5 @@ describe("search", () => {
 
   it("빈 검색어는 아무것도 찾지 않는다", () => {
     expect(search(CATALOG, "  ")).toEqual({ resources: [], stocks: [] })
-  })
-})
-
-describe("상세 경로", () => {
-  it("자원은 /resources/<slug>, 종목은 /stocks/<market>/<ticker>다", () => {
-    expect(resourceHref({ slug: "copper" })).toBe("/resources/copper")
-    expect(stockHref({ market: "KR", ticker: "005930" })).toBe(
-      "/stocks/kr/005930"
-    )
-    expect(stockHref({ market: "US", ticker: "BRK.B" })).toBe(
-      "/stocks/us/BRK.B"
-    )
   })
 })

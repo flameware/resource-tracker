@@ -1,5 +1,6 @@
 import type { Market, ProductType } from "@/db/schema"
-import { stockDetailHref } from "@/lib/stocks"
+
+export const SEARCH_INDEX_PATH = "/search-index"
 
 export type ResourceEntry = {
   slug: string
@@ -56,14 +57,4 @@ export function search(catalog: SearchCatalog, query: string): SearchCatalog {
       Math.max(score(s.ticker, q), score(s.name, q))
     ),
   }
-}
-
-export function resourceHref(resource: Pick<ResourceEntry, "slug">): string {
-  return `/resources/${encodeURIComponent(resource.slug)}`
-}
-
-export function stockHref(
-  stock: Pick<StockEntry, "market" | "ticker">
-): string {
-  return stockDetailHref(stock.market, stock.ticker)
 }

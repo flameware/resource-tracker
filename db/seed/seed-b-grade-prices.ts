@@ -1,10 +1,4 @@
-/**
- * B등급 자원의 초기 가격을 적재한다(#37). 여러 번 돌려도 결과가 같다.
- *
- * 연평균은 그해 12월의 월 가격으로 넣고, 입력 방식은 수동, 상태는 확정이다. 이미 있는 값 중
- * 이 시드가 넣은 것(출처가 같은 것)만 시드대로 되돌린다. 관리 화면에서 넣은 값은 건드리지 않는다.
- * `seedElements`를 먼저 돌려 둔다.
- */
+// 연평균은 그해 12월 값으로 넣는다(수동·확정).
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { ANNUAL_AVERAGE } from "@/lib/prices/format"
@@ -21,7 +15,7 @@ import {
 const ANNUAL_SOURCE = `${USGS_MCS_2026.name}, ${ANNUAL_AVERAGE}`
 const ESTIMATED_SOURCE = `${ANNUAL_SOURCE}(추정치)`
 const MCS_2025_SOURCE = `${USGS_MCS_2025.name}, ${ANNUAL_AVERAGE}`
-/** 이 시드가 넣은 행의 출처. 다시 돌릴 때 이 출처의 행만 시드대로 되돌린다. */
+// 다시 돌릴 때 이 출처의 행만 되돌려, 관리 화면에서 넣은 값은 건드리지 않는다.
 const SEED_SOURCES = [ANNUAL_SOURCE, ESTIMATED_SOURCE, MCS_2025_SOURCE]
 
 export function annualPriceSource(year: number): string {

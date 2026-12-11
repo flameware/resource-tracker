@@ -1,12 +1,5 @@
-/**
- * 비원소 자원 15개와 카테고리(#33). 모두 A등급이고 World Bank Pink Sheet `Monthly Prices` 시트의
- * 열 하나를 가격 지표로 쓴다. 열 이름은 2026-12-02 판 파일에서 확인했다(뒤의 `**`도 열 이름이다).
- *
- * 거래 단위는 Pink Sheet 단위 그대로다. kg 환산 계수는 거래 단위 하나의 질량(kg)이고, 질량
- * 환산이 어색한 천연가스(열량)와 목재(부피)는 비운다(용어집 'kg당 가격').
- *
- * 칼륨(염화칼륨)과 인(인광석)은 원소 자원의 대리 가격으로 이미 쓰므로 여기 두지 않는다.
- */
+// 가격 지표는 Pink Sheet `Monthly Prices` 열 이름(2026-12-02 판, 뒤의 `**`도 이름이다).
+// 칼륨(염화칼륨)·인(인광석)은 원소 자원의 대리 가격으로 이미 써서 여기 두지 않는다.
 import type { CategorySeed } from "./catalog"
 
 export const NON_ELEMENT_CATEGORIES = [
@@ -26,7 +19,6 @@ export type NonElementSeed = {
   nameKo: string
   nameEn: string
   category: NonElementCategorySlug
-  /** Pink Sheet `Monthly Prices` 시트의 열 이름. */
   priceSeries: string
   benchmarkLabel: string
   tradeUnit: string

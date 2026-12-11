@@ -3,11 +3,8 @@ import Link from "next/link"
 import { PublicOnly } from "@/components/public-only"
 import { SiteNav } from "@/components/site-nav"
 import { SiteSearch } from "@/components/site-search"
-import { listSearchCatalog } from "@/db/queries/search"
 
-export async function SiteHeader() {
-  const catalog = await listSearchCatalog()
-
+export function SiteHeader() {
   return (
     <PublicOnly>
       <header className="border-b">
@@ -18,7 +15,7 @@ export async function SiteHeader() {
             </Link>
             <SiteNav />
           </div>
-          <SiteSearch catalog={catalog} />
+          <SiteSearch />
         </div>
       </header>
     </PublicOnly>

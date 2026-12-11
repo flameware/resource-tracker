@@ -55,12 +55,18 @@ beforeAll(() => {
   )
 })
 
-beforeEach(() => push.mockClear())
+const loadCatalog = vi.fn(async () => CATALOG)
+
+beforeEach(() => {
+  push.mockClear()
+  loadCatalog.mockClear()
+  loadCatalog.mockImplementation(async () => CATALOG)
+})
 afterEach(cleanup)
 
 async function openWithShortcut() {
   const user = userEvent.setup()
-  render(<SiteSearch catalog={CATALOG} />)
+  render(<SiteSearch loadCatalog={loadCatalog} />)
   await user.keyboard("{Control>}k{/Control}")
   const dialog = await screen.findByRole("dialog", { name: "검색" })
   const input = within(dialog).getByRole("combobox", { name: "자원·종목 검색" })
@@ -73,7 +79,7 @@ const highlighted = (dialog: HTMLElement) =>
 describe("SiteSearch", () => {
   it("머리글 버튼을 누르면 검색창이 열리고 입력칸에 초점이 간다", async () => {
     const user = userEvent.setup()
-    render(<SiteSearch catalog={CATALOG} />)
+    render(<SiteSearch loadCatalog={loadCatalog} />)
     await user.click(screen.getByRole("button", { name: /검색/ }))
     const dialog = await screen.findByRole("dialog", { name: "검색" })
     expect(document.activeElement).toBe(within(dialog).getByRole("combobox"))
@@ -126,5 +132,42 @@ describe("SiteSearch", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: /검색/ })
     )
+  })
+
+  it("검색 목록은 처음 열 때 한 번만 불러온다", async () => {
+    const user = userEvent.setup()
+    render(<SiteSearch loadCatalog={loadCatalog} />)
+    expect(loadCatalog).not.toHaveBeenCalled()
+
+    await user.keyboard("{Control>}k{/Control}")
+    await user.keyboard("구리")
+    const dialog = await screen.findByRole("dialog", { name: "검색" })
+    expect(await within(dialog).findByRole("option")).toBeTruthy()
+    await user.keyboard("{Escape}{Escape}")
+    await user.keyboard("{Control>}k{/Control}")
+
+    expect(loadCatalog).toHaveBeenCalledTimes(1)
+  })
+
+  it("불러오지 못하면 알리고, 다시 열 때 다시 불러온다", async () => {
+    loadCatalog.mockRejectedValueOnce(new Error("offline"))
+    const user = userEvent.setup()
+    render(<SiteSearch loadCatalog={loadCatalog} />)
+
+    await user.keyboard("{Control>}k{/Control}")
+    const dialog = await screen.findByRole("dialog", { name: "검색" })
+    expect(
+      await within(dialog).findByText("검색 목록을 불러오지 못했습니다.")
+    ).toBeTruthy()
+    await user.keyboard("{Escape}")
+    await user.keyboard("{Control>}k{/Control}")
+    await user.keyboard("구리")
+
+    expect(loadCatalog).toHaveBeenCalledTimes(2)
+    expect(
+      await within(
+        await screen.findByRole("dialog", { name: "검색" })
+      ).findByRole("option")
+    ).toBeTruthy()
   })
 })

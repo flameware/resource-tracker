@@ -12,8 +12,8 @@ const loadStock = cache(async (segment: string, ticker: string) => {
   return market ? getStock(market, decodeURIComponent(ticker)) : null
 })
 
-// 빌드 때 만든 종목만 연다. 새 종목은 다음 배포에서 생긴다.
-export const dynamicParams = false
+// 빌드 뒤 관리에서 더한 종목은 첫 요청 때 만든다. 없는 종목은 notFound()로 404.
+export const dynamicParams = true
 
 export async function generateStaticParams() {
   return listStockParams()

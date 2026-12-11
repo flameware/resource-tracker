@@ -1,7 +1,3 @@
-/**
- * 비원소 자원 15개와 그 카테고리를 적재한다(#33). 원소 시드와 같은 규칙으로 여러 번 돌려도
- * 결과가 같고, 공부 콘텐츠와 검수 상태는 건드리지 않는다.
- */
 import type { Db } from "../index"
 import type * as schema from "../schema"
 import { NON_ELEMENT_CATEGORIES, NON_ELEMENTS } from "./non-elements"
