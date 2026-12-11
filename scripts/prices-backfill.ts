@@ -134,7 +134,7 @@ async function backfill(
     const log = await withFetchLog(source, run, db)
     const { inserted, revised, held } = log.result
     process.stdout.write(
-      `${label}(${log.sourceUpdatedOn} 갱신): ${log.outcome}, 추가 ${inserted}건, 수정 ${revised}건, 보류 ${held}건\n`
+      `${label}(${log.sourceUpdatedOn ?? "갱신일 없음"} 갱신): ${log.outcome}, 추가 ${inserted}건, 수정 ${revised}건, 보류 ${held}건\n`
     )
     return "ok"
   } catch (error) {
