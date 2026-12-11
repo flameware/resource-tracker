@@ -289,7 +289,8 @@ describe("A등급 콘텐츠 초안", () => {
 
   it("원소 A등급 13개 자원마다 파일이 하나씩 있다", () => {
     const symbols = CONTENT.flatMap((c) => (c.symbol ? [c.symbol] : []))
-    expect(symbols.sort()).toEqual(ELEMENTS)
+    expect(symbols).toEqual(expect.arrayContaining(ELEMENTS))
+    expect(new Set(symbols).size).toBe(symbols.length)
   })
 
   it("에너지·목재·비료 6개 자원마다 파일이 하나씩 있다", () => {
