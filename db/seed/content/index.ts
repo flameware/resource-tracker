@@ -1,4 +1,5 @@
 import { aluminium } from "./aluminium"
+import { BATTERY_LIGHT_METALS_CONTENT } from "./b-grade-battery"
 import { RARE_EARTH_CONTENT } from "./b-grade-rare-earths"
 import { copper } from "./copper"
 import { ENERGY_WOOD_FERTILIZER_CONTENT } from "./energy-wood-fertilizer"
@@ -32,5 +33,6 @@ export const CONTENT: readonly ContentSeed[] = [
   uranium,
   ...ENERGY_WOOD_FERTILIZER_CONTENT,
   ...GRAIN_SOFT_CONTENT,
+  ...BATTERY_LIGHT_METALS_CONTENT,
   ...RARE_EARTH_CONTENT,
 ]
