@@ -33,7 +33,15 @@ export function StudySection({ resource }: { resource: ResourceDetail }) {
       {priceDrivers && (
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">가격을 움직이는 요인</h3>
-          <p className="text-sm leading-relaxed">{priceDrivers}</p>
+          <ul className="list-disc space-y-1 ps-5 text-sm leading-relaxed">
+            {priceDrivers
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+          </ul>
         </div>
       )}
       {productions && (
