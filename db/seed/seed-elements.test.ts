@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { MIN_MONTHLY_IMPORT_KG } from "@/lib/prices/customs-kr"
+import { MIN_IMPORT_KG } from "@/lib/prices/customs-kr"
 
 import * as schema from "../schema"
 import { createTestDb, type TestDb } from "../test-db"
@@ -282,7 +282,7 @@ describe("seedElements", () => {
       p.priceSource === "customs_kr" ? [p.priceSeries!] : []
     )
     for (const hs of series) {
-      expect(MIN_MONTHLY_IMPORT_KG[hs], hs).toBeGreaterThan(0)
+      expect(MIN_IMPORT_KG[hs], hs).toBeGreaterThan(0)
     }
   })
 

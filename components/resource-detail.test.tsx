@@ -45,6 +45,15 @@ beforeAll(async () => {
     { source: annualPriceSource(2025), holdLargeMoves: false },
     db
   )
+  const [gallium] = await db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(eq(schema.resources.symbol, "Ga"))
+  await applyPrices(
+    [{ resourceId: gallium!.id, month: "2026-10-01", value: 1083.5 }],
+    { source: "customs_kr", holdLargeMoves: false },
+    db
+  )
   await seedCopperStudy(id("Cu"))
 })
 
@@ -237,6 +246,14 @@ describe("자원 상세", () => {
     expect(annual).toContain("기준 2025년 12월 연평균")
     expect(annual).toContain("연평균 가격")
     expect(annual).not.toContain("월평균")
+  })
+
+  it("관세청 수입 단가는 3개월 합계 수입 단가라고 밝힌다", async () => {
+    const page = text(await render("gallium"))
+
+    expect(page).toContain("기준 2026년 10월 3개월 수입 단가")
+    expect(page).toContain("3개월 수입 단가 ($/kg)")
+    expect(page).not.toContain("월평균")
   })
 
   it("비교 값이 없는 변동률은 비워 둔다", async () => {

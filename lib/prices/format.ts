@@ -96,8 +96,18 @@ export function priceSourceCredit(source: string): SourceCredit {
 
 export const ANNUAL_AVERAGE = "연평균"
 
-export type PriceBasis = typeof ANNUAL_AVERAGE | "월평균"
+// 관세청 수입 단가는 그 달까지 3개월 수입금액 합 ÷ 수입량 합이다.
+const CUSTOMS_KR_BASIS = "3개월 수입 단가"
+
+export type PriceBasis =
+  typeof ANNUAL_AVERAGE | "월평균" | typeof CUSTOMS_KR_BASIS
 
 export function priceBasis(source: string): PriceBasis {
+  if (source === "customs_kr") return CUSTOMS_KR_BASIS
   return source.includes(ANNUAL_AVERAGE) ? ANNUAL_AVERAGE : "월평균"
+}
+
+/** 차트 제목. "월평균 가격"처럼 쓰되, 이미 "단가"로 끝나면 "가격"을 붙이지 않는다. */
+export function basisCaption(basis: PriceBasis): string {
+  return basis.endsWith("단가") ? basis : `${basis} 가격`
 }
