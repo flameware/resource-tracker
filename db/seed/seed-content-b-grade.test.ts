@@ -51,6 +51,38 @@ const GROUPS: readonly Group[] = [
   },
 ]
 
+const bySymbol = (symbol: string) => {
+  const found = GROUPS.flatMap((g) => g.content).find(
+    (c) => c.symbol === symbol
+  )
+  if (!found) throw new Error(`${symbol} 콘텐츠 없음`)
+  return found
+}
+
+describe("B등급 출처 대조", () => {
+  it("팔라듐: USGS MCS 2026의 2024년 실적으로 상위 5개국을 모두 싣는다", () => {
+    const { production } = bySymbol("Pd")
+    expect(production).toMatchObject({ year: 2024, worldTotal: 217_000 })
+    expect(production.countries).toEqual([
+      ["RU", 89_000],
+      ["ZA", 82_600],
+      ["CA", 17_000],
+      ["ZW", 15_200],
+      ["US", 10_200],
+    ])
+  })
+
+  it.each(["Tb", "Dy"])(
+    "%s: 생산국 표가 희토류 전체 기준임을 밝히고 분리·정제 비중을 적는다",
+    (symbol) => {
+      const c = bySymbol(symbol)
+      const text = [c.summary, ...c.priceDrivers].join("\n")
+      expect(text).toMatch(/희토류 전체/)
+      expect(text).toMatch(/정제의 91%/)
+    }
+  )
+})
+
 describe.each(GROUPS)("$name 콘텐츠 초안", ({ content, resources }) => {
   it("자원마다 파일이 하나씩 있다", () => {
     expect(content.map((c) => c.symbol).sort()).toEqual(
