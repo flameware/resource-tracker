@@ -39,6 +39,21 @@ export const INDUSTRIES = [
   { slug: "steel", nameKo: "철강" },
   { slug: "fertilizer", nameKo: "비료" },
   { slug: "nuclear-power", nameKo: "원자력 발전" },
+  // 곡물·소프트(#36). 사료 외 곡물 소비를 USDA가 한 칸(FSI)으로 묶어 내므로 그대로 둔다.
+  { slug: "feed", nameKo: "사료" },
+  {
+    slug: "food-industrial",
+    nameKo: "식용·산업용",
+    description: "식용·종자·전분·바이오에탄올 등 사료 외 소비(USDA FSI)",
+  },
+  { slug: "food", nameKo: "식품·음료", description: "먹고 마시는 소비" },
+  {
+    slug: "oilseed-crushing",
+    nameKo: "착유",
+    description: "기름을 짜고 남은 박은 사료로 쓴다",
+  },
+  { slug: "textiles", nameKo: "섬유", description: "방적·직물·의류" },
+  { slug: "tires", nameKo: "타이어" },
 ] as const satisfies readonly {
   slug: string
   nameKo: string

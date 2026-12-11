@@ -87,8 +87,13 @@ export async function seedContent(
           reviewStatus: schema.resources.reviewStatus,
         })
         .from(schema.resources)
-        .where(eq(schema.resources.symbol, content.symbol))
-      if (!resource) throw new Error(`no resource for symbol ${content.symbol}`)
+        .where(
+          content.symbol === undefined
+            ? eq(schema.resources.slug, content.slug)
+            : eq(schema.resources.symbol, content.symbol)
+        )
+      if (!resource)
+        throw new Error(`no resource for ${content.symbol ?? content.slug}`)
 
       if (resource.reviewStatus === "draft") {
         await writeStudyContent(tx, resource.id, content, industryId)

@@ -8,6 +8,7 @@ import { CONTENT } from "./content"
 import type { ContentSeed } from "./content/types"
 import { seedContent } from "./seed-content"
 import { seedElements } from "./seed-elements"
+import { seedNonElements } from "./seed-non-elements"
 
 const LS = {
   market: "KR",
@@ -258,11 +259,14 @@ describe("A등급 콘텐츠 초안", () => {
     "Zn",
   ]
 
+  // 원소 콘텐츠만 본다. 비원소 그룹은 그룹별 테스트가 따로 본다.
+  const ELEMENT_CONTENT = CONTENT.filter((c) => c.symbol !== undefined)
+
   it("A등급 13개 자원마다 파일이 하나씩 있다", () => {
-    expect(CONTENT.map((c) => c.symbol).sort()).toEqual(A_GRADE)
+    expect(ELEMENT_CONTENT.map((c) => c.symbol).sort()).toEqual(A_GRADE)
   })
 
-  it.each(CONTENT.map((c) => [c.symbol, c] as const))(
+  it.each(ELEMENT_CONTENT.map((c) => [c.symbol, c] as const))(
     "%s: 가격 요인 3~5개, 출처, 한·미 종목이 섞인 노출 3개 이상과 근거 메모",
     (_, c) => {
       expect(c.summary.trim()).not.toBe("")
@@ -285,6 +289,7 @@ describe("A등급 콘텐츠 초안", () => {
   it("적재하면 13개 자원이 모두 요약과 노출 3개 이상을 갖는다", async () => {
     const db = await createTestDb()
     await seedElements(db)
+    await seedNonElements(db)
     await seedContent(db)
 
     const rows = await db.execute<{
@@ -294,7 +299,7 @@ describe("A등급 콘텐츠 초안", () => {
     }>(sql`
       select r.symbol, r.summary, count(e.stock_id)::int as n
       from resources r left join exposures e on e.resource_id = r.id
-      where r.grade = 'A' group by r.id order by r.symbol
+      where r.grade = 'A' and r.kind = 'element' group by r.id order by r.symbol
     `)
     expect(rows.rows.map((r) => r.symbol).sort()).toEqual(A_GRADE)
     for (const r of rows.rows) {
