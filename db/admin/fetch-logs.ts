@@ -1,4 +1,3 @@
-/** 관리 화면의 수집 로그 읽기. 로그를 쓰는 쪽은 `db/prices/fetch-log.ts`다. */
 import { desc, max, ne } from "drizzle-orm"
 
 import { getDb, type Db } from "../index"
@@ -22,7 +21,6 @@ export type SourceSuccess = {
   ranAt: Date | null
 }
 
-/** 출처마다 마지막 성공(updated·unchanged) 시각. `PRICE_SOURCES` 순서다. */
 export async function lastSuccessBySource(
   db: Db = getDb()
 ): Promise<SourceSuccess[]> {

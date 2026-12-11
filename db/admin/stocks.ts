@@ -1,9 +1,3 @@
-/**
- * 관리 화면의 종목 편집(#27). (시장, 티커)는 유일하다. 티커는 앞뒤 공백을 떼고 대문자로 둔다.
- *
- * 스키마는 종목을 지우면 노출도 따라 지우지만(cascade), 관리 화면은 노출이 남은 종목을 지우지
- * 않는다. 근거 메모를 단 노출이 말없이 사라지지 않게, 노출을 먼저 지우게 한다.
- */
 import { and, asc, count, eq, notExists, sql } from "drizzle-orm"
 
 import { getDb, type Db } from "../index"
@@ -90,7 +84,8 @@ export async function updateStock(
   return { ok: true, revalidate: resourcePaths(linked.map((r) => r.slug)) }
 }
 
-/** 노출이 하나도 없을 때만 지운다. 확인과 삭제를 한 문장으로 해서 그 사이에 붙은 노출을 놓치지 않는다. */
+// 스키마는 cascade지만 근거 메모를 단 노출이 말없이 사라지지 않게 노출이 남은 종목은 지우지 않는다.
+// 확인과 삭제를 한 문장으로 해서 그 사이에 붙은 노출을 놓치지 않는다.
 export async function deleteStock(
   id: number,
   db: Db = getDb()

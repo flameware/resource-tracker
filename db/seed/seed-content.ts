@@ -15,7 +15,6 @@ export type ContentSeedResult = {
   exposures: number
 }
 
-/** 생산량을 세계 합계 대비 비중(%)으로, 소수 첫째 자리까지. */
 export function productionShare(amount: number, worldTotal: number): number {
   return Math.round((amount / worldTotal) * 1000) / 10
 }
@@ -23,7 +22,6 @@ export function productionShare(amount: number, worldTotal: number): number {
 const stockKey = (s: Pick<StockSeed, "market" | "ticker">) =>
   `${s.market}:${s.ticker}`
 
-/** 여러 파일에 같은 종목이 나오면 하나로 합친다. 같은 키에 다른 이름이 오면 오류다. */
 export function collectStocks(contents: readonly ContentSeed[]): StockSeed[] {
   const stocks = new Map<string, StockSeed>()
   for (const c of contents) {

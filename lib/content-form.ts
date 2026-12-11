@@ -1,10 +1,3 @@
-/**
- * 관리 화면의 자원 콘텐츠 폼을 읽고 검증한다. 서버 액션이 FormData를 그대로 넘긴다.
- *
- * 생산국·용도 비중 목록은 클라이언트 폼이 JSON 한 칸(`productions`, `usages`)에 담아 보낸다.
- * 비중은 0 초과 100 이하이고, 같은 기준 연도의 비중 합은 100을 넘지 않는다.
- */
-
 import { text } from "./admin/form-data"
 
 export type ProductionInput = {
@@ -13,7 +6,6 @@ export type ProductionInput = {
   year: number
 }
 
-/** 기존 산업은 id로, 새 산업은 이름과 slug로 적는다. */
 export type IndustryRef = { id: number } | { nameKo: string; slug: string }
 
 export type UsageInput = { industry: IndustryRef; share: number; year: number }
@@ -56,6 +48,7 @@ function year(value: unknown): number | null {
   return n !== null && Number.isInteger(n) && n >= 1900 && n <= 2100 ? n : null
 }
 
+// 생산국·용도 목록은 클라이언트 폼이 JSON 한 칸(`productions`, `usages`)에 담아 보낸다.
 function rows(value: FormDataEntryValue | null): unknown[] | null {
   if (typeof value !== "string" || value === "") return []
   try {

@@ -6,7 +6,6 @@ import { upsertAdmin } from "./admin-account"
 import { requireAdmin } from "./guard"
 import { createAuth, type Auth } from "./server"
 
-/** `redirect()`가 던지는 에러의 digest에서 목적지를 꺼낸다. */
 async function redirectTarget(run: Promise<unknown>): Promise<string> {
   try {
     await run

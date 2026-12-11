@@ -1,16 +1,7 @@
-/**
- * 관리자 계정을 만들거나 비밀번호를 바꾼다.
- *
- *   npm run admin:create                          # 이메일·비밀번호를 묻는다
- *   ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run admin:create
- *   printf '%s\n%s\n' "$EMAIL" "$PASSWORD" | npm run admin:create
- *
- * 이미 있는 이메일이면 비밀번호만 바꾸고 기존 세션을 끊는다. `.env.local`을 읽되 이미 설정된
- * 환경변수가 우선한다. 비밀번호는 출력하지 않는다.
- */
 import { existsSync } from "node:fs"
 import { createInterface } from "node:readline/promises"
 
+// 입력: ADMIN_EMAIL·ADMIN_PASSWORD 환경변수, 없으면 stdin 두 줄. `.env.local`보다 환경변수가 우선한다.
 async function readCredentials() {
   let email = process.env.ADMIN_EMAIL
   let password = process.env.ADMIN_PASSWORD

@@ -1,11 +1,7 @@
-/**
- * 노출에 쓰는 종목. 여러 자원 파일이 같은 종목을 쓰므로 한곳에 둔다.
- *
- * 상장 확인(2026-12-11): KR은 네이버증권(m.stock.naver.com, 거래 정지 아님), US는 Yahoo Finance
- * 시세(2026-12-10 체결)로 확인했다. 이름은 각 시세 화면의 정식 이름을 따른다.
- */
 import type { StockSeed } from "./types"
 
+// 상장 확인(2026-12-11): KR은 네이버증권, US는 Yahoo Finance 시세로 확인했다.
+// 이름은 각 시세 화면의 정식 이름을 따른다.
 const kr = (
   ticker: string,
   name: string,
@@ -18,7 +14,6 @@ const us = (
 ) => ({ market: "US", ticker, name, productType }) as const satisfies StockSeed
 
 export const STOCKS = {
-  // ── 한국 ──
   joilAluminium: kr("018470", "조일알미늄"),
   samaAluminium: kr("006110", "삼아알미늄"),
   poongsan: kr("103140", "풍산"),
@@ -44,7 +39,6 @@ export const STOCKS = {
   chobi: kr("001550", "조비"),
   kepco: kr("015760", "한국전력"),
 
-  // ── 미국 ──
   alcoa: us("AA", "Alcoa Corporation"),
   centuryAluminum: us("CENX", "Century Aluminum Company"),
   ball: us("BALL", "Ball Corporation"),

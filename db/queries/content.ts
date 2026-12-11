@@ -1,9 +1,3 @@
-/**
- * 관리 화면(콘텐츠)의 읽기와 쓰기. 공개 상세 페이지는 `./resources`의 `getResource`로 같은 행을 읽는다.
- *
- * 생산국·용도 비중은 기준 연도를 모두 포함해 통째로 받아 바꾼다(빠진 행은 지운다). 입력 검증은
- * `lib/content-form.ts`가 먼저 한다.
- */
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm"
 
 import type { ContentInput } from "@/lib/content-form"
@@ -53,7 +47,6 @@ export type ResourceContent = Pick<
   }[]
 }
 
-/** 초안을 먼저 보여준다. 그 안에서는 원자번호 순이고 비원소 자원은 뒤에 온다. */
 export async function listResourcesForReview(
   filter: ReviewFilter,
   db: Db = getDb()
@@ -151,7 +144,7 @@ export async function getResourceContent(
   return { ...rest, productions: prodRows, usages: usageRows }
 }
 
-/** 글과 비중을 저장한다. 검수 상태는 건드리지 않는다. */
+// 생산국·용도 비중은 기준 연도를 모두 포함해 통째로 바꾼다(빠진 행은 지운다).
 export async function saveResourceContent(
   slug: string,
   input: ContentInput,

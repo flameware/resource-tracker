@@ -93,7 +93,6 @@ describe("seedContent", () => {
     expect(exposures).toHaveLength(2)
     expect(exposures.every((e) => e.reviewStatus === "draft")).toBe(true)
   })
-  /** 비교용 스냅샷: 시각 열을 뺀 콘텐츠 관련 테이블 전부. */
   async function snapshot() {
     const [resources, productions, usages, industries, stocks, exposures] =
       await Promise.all([
@@ -224,13 +223,11 @@ describe("seedContent", () => {
   })
 
   it("이미 있는 산업은 slug로 찾고 이름·설명을 덮어쓰지 않는다", async () => {
-    await db
-      .insert(schema.industries)
-      .values({
-        slug: "construction",
-        nameKo: "관리자 건설",
-        description: "메모",
-      })
+    await db.insert(schema.industries).values({
+      slug: "construction",
+      nameKo: "관리자 건설",
+      description: "메모",
+    })
     await seedContent(db, [COPPER])
     const [construction] = await db
       .select()

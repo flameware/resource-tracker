@@ -1,9 +1,3 @@
-/**
- * 관리 화면의 가격 쓰기: B등급 수동 입력과 보류 가격 확정.
- *
- * 수동으로 넣거나 고친 달은 `input_method = 'manual'`이 되고, 수집기(`applyPrices`)는 그 달을
- * 다시 건드리지 않는다.
- */
 import { and, asc, desc, eq, lt, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
@@ -13,12 +7,9 @@ import { rejected, resourcePaths, type MutationResult } from "./mutation-result"
 
 export type ManualPriceInput = {
   resourceId: number
-  /** 그 달 1일(`YYYY-MM-01`). */
   month: string
   value: number
-  /** 보고서·기사 이름 등. */
   source: string
-  /** 같은 연월에 값이 있어도 덮어쓴다. */
   overwrite?: boolean
 }
 
@@ -111,7 +102,6 @@ export type HeldPrice = {
   nameKo: string
   month: string
   value: number | null
-  /** 그 앞 가장 가까운 확정 값. */
   previousValue: number | null
   changeRate: number | null
   source: string
@@ -166,14 +156,10 @@ export async function listHeldPrices(db: Db = getDb()): Promise<HeldPrice[]> {
 export type ConfirmHeldPriceInput = {
   resourceId: number
   month: string
-  /** 고쳐 확정할 값. 없으면 저장된 값 그대로 확정한다. */
   value?: number
 }
 
-/**
- * 보류 가격을 확정한다. 값을 고치면 그 달은 수동 값이 된다 — 수집기가 원래 값으로 되돌리지
- * 않게 하려는 것이다. 출처 표기는 원래 출처를 유지한다.
- */
+// 값을 고치면 수동 값이 되어 수집기(`applyPrices`)가 되돌리지 않는다. 출처는 원래 출처를 둔다.
 export async function confirmHeldPrice(
   input: ConfirmHeldPriceInput,
   db: Db = getDb()

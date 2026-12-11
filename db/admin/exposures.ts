@@ -1,7 +1,3 @@
-/**
- * 관리 화면의 노출 편집(#27). 노출은 (자원, 종목, 관계 유형)이 키라서 수정은 노출도와 근거
- * 메모만 바꾼다. 다른 종목·관계 유형으로 옮기려면 지우고 새로 붙인다.
- */
 import { and, asc, eq, sql } from "drizzle-orm"
 
 import { getDb, type Db } from "../index"
@@ -56,7 +52,6 @@ export type ExposureResource = {
   draftCount: number
 }
 
-/** 노출을 고를 자원 목록. 검수할 노출이 몇 건 남았는지 함께 센다. */
 export async function listExposureResources(
   db: Db = getDb()
 ): Promise<ExposureResource[]> {
@@ -114,7 +109,6 @@ export async function addExposure(
   return touched(input.resourceId, db)
 }
 
-/** 노출도와 근거 메모를 고친다. 검수 상태는 그대로 둔다. */
 export async function updateExposure(
   input: ExposureInput,
   db: Db = getDb()

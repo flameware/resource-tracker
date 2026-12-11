@@ -8,7 +8,6 @@ const KST = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 })
 
-/** `2026-12-09 06:00 KST` */
 export function formatKst(date: Date): string {
   const part = Object.fromEntries(
     KST.formatToParts(date).map((p) => [p.type, p.value])

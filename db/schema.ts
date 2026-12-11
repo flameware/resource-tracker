@@ -401,15 +401,8 @@ export const fetchLogs = pgTable(
   ]
 )
 
-// ── 관리자 인증(Better Auth) ─────────────────────────────────────────────────
-
-/*
- * Better Auth가 읽고 쓰는 네 테이블. 이름과 필드는 Better Auth 기본값(단수 테이블명, 문자열 id)을
- * 그대로 따른다 — 어댑터가 이 키로 찾는다. `updated_at`은 Better Auth가 직접 채우므로
- * 위의 `updatedAt()`(`$onUpdate`)를 쓰지 않는다.
- *
- * 가입은 닫혀 있고 계정은 `npm run admin:create`로만 만든다(lib/auth/admin-account.ts).
- */
+// Better Auth 테이블은 어댑터가 기본 이름(단수 테이블명, 문자열 id)으로 찾는다. `updated_at`은
+// Better Auth가 직접 채우므로 `updatedAt()`(`$onUpdate`)를 쓰지 않는다.
 const authUpdatedAt = () =>
   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 

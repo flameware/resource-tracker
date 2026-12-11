@@ -15,7 +15,7 @@ import {
   usages,
 } from "../schema"
 
-/** 한 기준 연도의 비중 목록. 비중 순 정렬과 '기타'는 화면이 정한다. */
+// 비중 순 정렬과 '기타'는 화면이 정한다.
 export type YearShares<T> = { year: number; rows: (T & { share: number })[] }
 
 export type Production = { countryCode: string }
@@ -40,9 +40,7 @@ export type ResourceDetail = Pick<
   | "reviewStatus"
 > & {
   categories: (CategoryRef & { isPrimary: boolean })[]
-  /** 가장 최근 기준 연도의 주요 생산국. 없으면 null. */
   productions: YearShares<Production> | null
-  /** 가장 최근 기준 연도의 용도 비중. 없으면 null. */
   usages: YearShares<Usage> | null
   exposures: ExposureItem[]
 }

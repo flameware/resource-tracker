@@ -1,7 +1,3 @@
-/**
- * A등급 자원 13개의 공부 콘텐츠 초안(AI 작성, 관리자 검수 전). 파일 하나가 자원 하나이고 파일
- * 이름은 자원 slug다. 검토는 git diff로 한다.
- */
 import { aluminium } from "./aluminium"
 import { copper } from "./copper"
 import { gold } from "./gold"

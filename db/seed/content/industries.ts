@@ -1,7 +1,3 @@
-/**
- * 산업(용도 비중의 상대편). 여러 자원이 같은 산업을 공유하도록 이름을 하나로 맞춘다.
- * slug가 정본 키이고, 시드는 slug로 upsert한다.
- */
 export const INDUSTRIES = [
   { slug: "construction", nameKo: "건설" },
   {

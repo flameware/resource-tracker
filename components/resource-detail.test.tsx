@@ -37,7 +37,6 @@ beforeAll(async () => {
   await seedCopperStudy(id("Cu"))
 })
 
-/** 테스트용 공부·연결 데이터. 실제 콘텐츠 시드는 #24가 채운다. */
 async function seedCopperStudy(copper: number) {
   await db
     .update(schema.resources)
@@ -225,7 +224,6 @@ describe("자원 상세", () => {
   })
 })
 
-/** 제목이 `title`인 섹션의 글자만 꺼낸다. */
 function section(html: string, title: string): string | null {
   const re = new RegExp(
     `<section[^>]*>\\s*<h2[^>]*>${title}(?:<|\\s)[\\s\\S]*?</section>`

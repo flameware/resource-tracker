@@ -1,10 +1,3 @@
-/**
- * 관리자 계정 만들기(`npm run admin:create`의 본체). 가입이 닫혀 있어 `auth.api.signUpEmail`은
- * 쓸 수 없으므로, Better Auth가 로그인 때 읽는 모양(`user` + `providerId: "credential"`인
- * `account`)으로 직접 넣는다. 해시는 Better Auth의 `hashPassword`(scrypt)라 로그인 검증과 같다.
- *
- * 이미 있는 이메일이면 비밀번호만 바꾸고 그 계정의 세션을 모두 지운다. 두 번 돌려도 안전하다.
- */
 import { randomUUID } from "node:crypto"
 
 import { hashPassword } from "better-auth/crypto"
@@ -18,6 +11,8 @@ export type AdminCredentials = { email: string; password: string }
 
 const CREDENTIAL = "credential"
 
+// 가입이 닫혀 `signUpEmail`을 못 쓰므로, Better Auth가 로그인 때 읽는 모양(user + credential
+// account)으로 직접 넣는다. 이미 있으면 비밀번호만 바꾸고 세션을 지운다.
 export async function upsertAdmin(
   db: Db,
   credentials: AdminCredentials
@@ -41,14 +36,12 @@ export async function upsertAdmin(
 
     if (!existing) {
       const id = randomUUID()
-      await tx
-        .insert(schema.user)
-        .values({
-          id,
-          name: email.split("@")[0] ?? email,
-          email,
-          emailVerified: true,
-        })
+      await tx.insert(schema.user).values({
+        id,
+        name: email.split("@")[0] ?? email,
+        email,
+        emailVerified: true,
+      })
       await tx.insert(schema.account).values({
         id: randomUUID(),
         userId: id,

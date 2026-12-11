@@ -1,4 +1,3 @@
-/** 관리 화면의 산업 편집(#27): 이름과 설명만 고친다. 슬러그는 시드가 정한 그대로 둔다. */
 import { asc, eq } from "drizzle-orm"
 
 import { getDb, type Db } from "../index"
