@@ -7,11 +7,13 @@
  */
 import { and, eq, inArray, sql } from "drizzle-orm"
 
+import { ANNUAL_AVERAGE } from "@/lib/prices/format"
+
 import type { Db } from "../index"
 import * as schema from "../schema"
 import { B_GRADE_PRICES, ESTIMATED_YEAR, USGS_MCS_2026 } from "./b-grade-prices"
 
-const ANNUAL_SOURCE = `${USGS_MCS_2026.name}, 연평균`
+const ANNUAL_SOURCE = `${USGS_MCS_2026.name}, ${ANNUAL_AVERAGE}`
 const ESTIMATED_SOURCE = `${ANNUAL_SOURCE}(추정치)`
 
 export function annualPriceSource(year: number): string {
