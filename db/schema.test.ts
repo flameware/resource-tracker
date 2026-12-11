@@ -56,6 +56,7 @@ describe("마이그레이션", () => {
       order by table_name
     `)
     expect(rows.rows.map((r) => r.table_name)).toEqual([
+      "account",
       "categories",
       "exposures",
       "fetch_logs",
@@ -65,8 +66,11 @@ describe("마이그레이션", () => {
       "resource_categories",
       "resource_notes",
       "resources",
+      "session",
       "stocks",
       "usages",
+      "user",
+      "verification",
       "watchlist",
     ])
   })
