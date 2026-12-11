@@ -1,6 +1,6 @@
 /**
- * Pink Sheet 월별 과거 데이터 전체(1960년~)와 FRED 시리즈 전체(우라늄 1992년~)를 `DATABASE_URL`에
- * 적재한다. 여러 번 돌려도 결과가 같다. `FRED_API_KEY`가 없으면 FRED만 건너뛰고 로그에 이유를 남긴다.
+ * Pink Sheet 월별 과거 데이터 전체(1960년~), FRED 시리즈 전체(우라늄 1992년~), IMF 국제 원자재 가격
+ * 전체(코발트 1981년~)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다. `FRED_API_KEY`가 없으면 FRED만 건너뛰고 로그에 이유를 남긴다.
  *
  *   npm run prices:backfill
  *
@@ -17,8 +17,10 @@ import { pgConnection } from "../db/connection"
 import type { Db } from "../db/index"
 import { messageOf, withFetchLog, type FetchRun } from "../db/prices/fetch-log"
 import { FredKeyMissingError, importFred } from "../db/prices/fred"
+import { importImf } from "../db/prices/imf"
 import { importPinkSheet } from "../db/prices/pink-sheet"
 import * as schema from "../db/schema"
+import { downloadImf } from "../lib/prices/imf"
 import { downloadPinkSheet } from "../lib/prices/pink-sheet"
 
 async function main() {
@@ -51,6 +53,19 @@ async function main() {
         )),
         message: "backfill FRED series/observations",
       })),
+      await backfill("IMF", "imf", db, async () => {
+        const file = await downloadImf()
+        const run = await importImf(
+          file.data,
+          { updatedOn: file.updatedOn, holdLargeMoves: false },
+          db
+        )
+        const modified = file.lastModified?.toISOString() ?? "unknown"
+        return {
+          ...run,
+          message: `backfill ${file.url} (Last-Modified ${modified})`,
+        }
+      }),
     ]
 
     const summary = await db.execute<{
