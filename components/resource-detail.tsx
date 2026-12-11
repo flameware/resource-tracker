@@ -7,6 +7,8 @@ import { formatMonth, priceSourceCredit } from "@/lib/prices/format"
 
 import { Empty, Section } from "./detail-section"
 import { PriceSection } from "./price-section"
+import { WatchToggle } from "./resource-admin"
+import { ResourceNotes } from "./resource-notes"
 import { IndustrySection, StockSection, StudySection } from "./resource-study"
 
 const GRADE_NOTE = {
@@ -56,6 +58,7 @@ export function ResourceDetailView({
             </p>
           </div>
         </div>
+        <WatchToggle />
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted-foreground">데이터 등급</dt>
           <dd>
@@ -112,6 +115,7 @@ export function ResourceDetailView({
       <StudySection resource={resource} />
       <IndustrySection resource={resource} />
       <StockSection resource={resource} />
+      <ResourceNotes />
 
       <footer className="border-t pt-4 text-xs text-muted-foreground">
         {prices && latest ? (

@@ -8,6 +8,7 @@ import { CONTENT } from "./content"
 import type { ContentSeed } from "./content/types"
 import { seedContent } from "./seed-content"
 import { seedElements } from "./seed-elements"
+import { seedNonElements } from "./seed-non-elements"
 
 const LS = {
   market: "KR",
@@ -136,6 +137,25 @@ describe("seedContent", () => {
     expect(await snapshot()).toEqual(before)
   })
 
+  it("기호가 없는 비원소 자원은 slug로 찾아 넣는다", async () => {
+    await seedNonElements(db)
+    await seedContent(db, [
+      {
+        slug: "coal",
+        summary: "발전과 제철에 쓰는 화석연료",
+        priceDrivers: COPPER.priceDrivers,
+        production: COPPER.production,
+        usage: { year: 2024, shares: { construction: 10 } },
+        exposures: COPPER.exposures,
+        sources: COPPER.sources,
+      },
+    ])
+
+    const coal = await getResource("coal", db)
+    expect(coal?.summary).toBe("발전과 제철에 쓰는 화석연료")
+    expect(await db.query.exposures.findMany()).toHaveLength(2)
+  })
+
   it("검수 완료된 자원 콘텐츠는 덮어쓰지 않는다", async () => {
     await seedContent(db, [COPPER])
     await db
@@ -242,7 +262,7 @@ describe("seedContent", () => {
 })
 
 describe("A등급 콘텐츠 초안", () => {
-  const A_GRADE = [
+  const ELEMENTS = [
     "Ag",
     "Al",
     "Au",
@@ -257,12 +277,28 @@ describe("A등급 콘텐츠 초안", () => {
     "U",
     "Zn",
   ]
+  const ENERGY_WOOD_FERTILIZER = [
+    "coal",
+    "crude-oil",
+    "dap",
+    "natural-gas",
+    "timber",
+    "urea",
+  ]
+  const label = (c: ContentSeed) => c.symbol ?? c.slug
 
-  it("A등급 13개 자원마다 파일이 하나씩 있다", () => {
-    expect(CONTENT.map((c) => c.symbol).sort()).toEqual(A_GRADE)
+  it("원소 A등급 13개 자원마다 파일이 하나씩 있다", () => {
+    const symbols = CONTENT.flatMap((c) => (c.symbol ? [c.symbol] : []))
+    expect(symbols.sort()).toEqual(ELEMENTS)
   })
 
-  it.each(CONTENT.map((c) => [c.symbol, c] as const))(
+  it("에너지·목재·비료 6개 자원마다 파일이 하나씩 있다", () => {
+    const slugs = CONTENT.flatMap((c) => (c.slug ? [c.slug] : []))
+    expect(slugs).toEqual(expect.arrayContaining(ENERGY_WOOD_FERTILIZER))
+    expect(new Set(slugs).size).toBe(slugs.length)
+  })
+
+  it.each(CONTENT.map((c) => [label(c), c] as const))(
     "%s: 가격 요인 3~5개, 출처, 한·미 종목이 섞인 노출 3개 이상과 근거 메모",
     (_, c) => {
       expect(c.summary.trim()).not.toBe("")
@@ -282,24 +318,30 @@ describe("A등급 콘텐츠 초안", () => {
     }
   )
 
-  it("적재하면 13개 자원이 모두 요약과 노출 3개 이상을 갖는다", async () => {
+  it("적재하면 콘텐츠가 있는 자원이 모두 요약과 노출 3개 이상을 갖고, 두 번 돌려도 같다", async () => {
     const db = await createTestDb()
     await seedElements(db)
-    await seedContent(db)
+    await seedNonElements(db)
+    const first = await seedContent(db)
 
-    const rows = await db.execute<{
-      symbol: string
-      summary: string | null
-      n: number
-    }>(sql`
-      select r.symbol, r.summary, count(e.stock_id)::int as n
-      from resources r left join exposures e on e.resource_id = r.id
-      where r.grade = 'A' group by r.id order by r.symbol
-    `)
-    expect(rows.rows.map((r) => r.symbol).sort()).toEqual(A_GRADE)
-    for (const r of rows.rows) {
-      expect(r.summary).toBeTruthy()
-      expect(r.n).toBeGreaterThanOrEqual(3)
-    }
+    const loaded = async () =>
+      (
+        await db.execute<{
+          key: string
+          summary: string | null
+          n: number
+        }>(sql`
+          select coalesce(r.symbol, r.slug) as key, r.summary,
+                 count(e.stock_id)::int as n
+          from resources r left join exposures e on e.resource_id = r.id
+          where r.summary is not null group by r.id order by key
+        `)
+      ).rows
+    const before = await loaded()
+    expect(before.map((r) => r.key).sort()).toEqual(CONTENT.map(label).sort())
+    for (const r of before) expect(r.n).toBeGreaterThanOrEqual(3)
+
+    expect(await seedContent(db)).toEqual(first)
+    expect(await loaded()).toEqual(before)
   })
 })

@@ -7,9 +7,11 @@ import { applyPrices } from "@/db/prices/apply-prices"
 import { getPriceHistory } from "@/db/queries/prices"
 import { getResource, listResourceSlugs } from "@/db/queries/resources"
 import * as schema from "@/db/schema"
+import { annualPriceSource } from "@/db/seed/seed-b-grade-prices"
 import { seedElements } from "@/db/seed/seed-elements"
 import { createTestDb, type TestDb } from "@/db/test-db"
 
+import { ResourceAdminProvider } from "./resource-admin"
 import { ResourceDetailView } from "./resource-detail"
 
 let db: TestDb
@@ -32,6 +34,15 @@ beforeAll(async () => {
       { resourceId: id("Fe"), month: "2026-11-01", value: 90.6 },
     ],
     { source: "pink_sheet", holdLargeMoves: false },
+    db
+  )
+  const [cobalt] = await db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(eq(schema.resources.symbol, "Co"))
+  await applyPrices(
+    [{ resourceId: cobalt!.id, month: "2025-12-01", value: 16 }],
+    { source: annualPriceSource(2025), holdLargeMoves: false },
     db
   )
   await seedCopperStudy(id("Cu"))
@@ -162,6 +173,21 @@ describe("자원 상세", () => {
     expect(html).toContain("데이터 기준일")
   })
 
+  it("정적으로 만든 화면에는 관심 자원 버튼과 자원 메모가 없다", async () => {
+    const resource = (await getResource("copper", db))!
+    const html = renderToStaticMarkup(
+      <ResourceAdminProvider slug="copper">
+        <ResourceDetailView
+          resource={resource}
+          prices={await getPriceHistory("copper", db)}
+        />
+      </ResourceAdminProvider>
+    )
+    expect(html).not.toContain("관심 자원")
+    expect(html).not.toContain("aria-pressed")
+    expect(html).not.toContain("자원 메모")
+  })
+
   it("주 카테고리를 먼저, 굵게 보여준다", async () => {
     const html = await render("nickel")
     expect(html).toContain("<strong>산업금속</strong>")
@@ -200,6 +226,17 @@ describe("자원 상세", () => {
     expect(page).toContain("World Bank Commodity Price Data (The Pink Sheet)")
     expect(page).toContain("CC BY 4.0")
     expect(page).not.toContain("아직 없음")
+  })
+
+  it("월 가격은 월평균, 연평균으로 넣은 가격은 연평균이라고 밝힌다", async () => {
+    const monthly = text(await render("copper"))
+    expect(monthly).toContain("기준 2026년 11월 월평균")
+    expect(monthly).toContain("월평균 가격")
+
+    const annual = text(await render("cobalt"))
+    expect(annual).toContain("기준 2025년 12월 연평균")
+    expect(annual).toContain("연평균 가격")
+    expect(annual).not.toContain("월평균")
   })
 
   it("비교 값이 없는 변동률은 비워 둔다", async () => {
@@ -328,6 +365,15 @@ describe("연관 종목 섹션", () => {
     )
     expect(html).toContain(
       'href="https://finance.yahoo.com/quote/FCX" target="_blank" rel="noopener noreferrer"'
+    )
+  })
+
+  it("종목 이름은 종목 상세로 간다", async () => {
+    const html = await render("copper")
+
+    expect(html).toMatch(/<a [^>]*href="\/stocks\/kr\/103140"[^>]*>풍산<\/a>/)
+    expect(html).toMatch(
+      /<a [^>]*href="\/stocks\/us\/FCX"[^>]*>Freeport-McMoRan<\/a>/
     )
   })
 

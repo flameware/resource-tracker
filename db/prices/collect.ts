@@ -8,7 +8,7 @@
  *   - FRED: 시리즈 `last_updated`가 같으면 관측값을 받지 않는다.
  * - 새 달에는 50% 급변 보류 규칙을 켠다(과거 적재는 끈다, #15).
  * - 한 출처의 실패는 `failed`로 남기고 다음 출처로 넘어간다.
- * - 값이 바뀌면 홈과 그 자원의 상세 페이지만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
+ * - 값이 바뀌면 홈과 그 자원의 상세 페이지(비원소면 비원소 탭도)만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
  *   던지므로 호출자가 넘긴다.
  * - 함수 제한 60초(ADR 0001) 안에 끝나도록 출처마다 네트워크 시간에 상한을 둔다.
  */
@@ -16,6 +16,7 @@ import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
 import { downloadPinkSheet } from "@/lib/prices/pink-sheet"
 
+import { pricePaths } from "../admin/mutation-result"
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
 import {
@@ -92,7 +93,7 @@ export async function collectPrices(
   }
 
   const revalidated = changed.size
-    ? ["/", ...(await slugsOf([...changed], db)).map((s) => `/resources/${s}`)]
+    ? pricePaths(await resourcesOf([...changed], db))
     : []
   if (revalidated.length) options.revalidate(revalidated)
   return { sources, revalidated }
@@ -178,11 +179,9 @@ function withDeadline(fetchImpl: typeof fetch, ms: number): typeof fetch {
     fetchImpl(input, { ...init, signal })) as typeof fetch
 }
 
-async function slugsOf(ids: number[], db: Db): Promise<string[]> {
-  const rows = await db
-    .select({ slug: schema.resources.slug })
+async function resourcesOf(ids: number[], db: Db) {
+  return db
+    .select({ slug: schema.resources.slug, kind: schema.resources.kind })
     .from(schema.resources)
     .where(inArray(schema.resources.id, ids))
-    .orderBy(schema.resources.slug)
-  return rows.map((r) => r.slug)
 }

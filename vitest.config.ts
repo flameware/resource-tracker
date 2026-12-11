@@ -6,7 +6,7 @@ export default defineConfig({
     alias: { "@": path.resolve(import.meta.dirname, ".") },
   },
   test: {
-    // 순수 함수만 테스트한다 — jsdom이나 React 렌더링 환경은 두지 않는다.
+    // 키보드·초점을 봐야 하는 파일만 `// @vitest-environment jsdom`으로 바꾼다.
     environment: "node",
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["node_modules/**", ".next/**", ".claude/**"],

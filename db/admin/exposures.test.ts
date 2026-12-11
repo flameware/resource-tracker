@@ -58,7 +58,7 @@ describe("addExposure", () => {
     expect(await listExposures(lithium, db)).toEqual([])
   })
 
-  it("붙이면 초안으로 저장하고 자원 상세와 홈을 다시 생성하게 한다", async () => {
+  it("붙이면 초안으로 저장하고 자원 상세와 홈, 종목 목록과 종목 상세를 다시 생성하게 한다", async () => {
     const result = await addExposure(
       input({ rationale: "  원가 비중 큼 " }),
       db
@@ -66,7 +66,13 @@ describe("addExposure", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       {
@@ -117,7 +123,13 @@ describe("updateExposure", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       { intensity: "low", rationale: "비중이 줄었다" },
@@ -154,7 +166,13 @@ describe("setExposureReview", () => {
 
     expect(await setExposureReview(key, "reviewed", db)).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       { reviewStatus: "reviewed" },
@@ -214,7 +232,13 @@ describe("deleteExposure", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       { relation: "producer" },
