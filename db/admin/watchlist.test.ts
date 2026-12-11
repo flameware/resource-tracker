@@ -26,12 +26,12 @@ beforeEach(async () => {
 describe("setWatched", () => {
   it("표시하면 관심 자원이 되고, 해제하면 빠진다", async () => {
     expect(await setWatched("copper", true, db)).toMatchObject({ ok: true })
-    expect(await getResourceAdminState("copper", db)).toEqual({
+    expect(await getResourceAdminState("copper", db)).toMatchObject({
       watched: true,
     })
 
     expect(await setWatched("copper", false, db)).toMatchObject({ ok: true })
-    expect(await getResourceAdminState("copper", db)).toEqual({
+    expect(await getResourceAdminState("copper", db)).toMatchObject({
       watched: false,
     })
   })

@@ -173,7 +173,7 @@ describe("자원 상세", () => {
     expect(html).toContain("데이터 기준일")
   })
 
-  it("정적으로 만든 화면에는 관심 자원 버튼이 없다", async () => {
+  it("정적으로 만든 화면에는 관심 자원 버튼과 자원 메모가 없다", async () => {
     const resource = (await getResource("copper", db))!
     const html = renderToStaticMarkup(
       <ResourceAdminProvider slug="copper">
@@ -185,6 +185,7 @@ describe("자원 상세", () => {
     )
     expect(html).not.toContain("관심 자원")
     expect(html).not.toContain("aria-pressed")
+    expect(html).not.toContain("자원 메모")
   })
 
   it("주 카테고리를 먼저, 굵게 보여준다", async () => {
