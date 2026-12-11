@@ -29,7 +29,7 @@ export type UsageSeed = {
   shares: Partial<Record<IndustrySlug, number>>
 }
 
-// 원소는 원소 기호로, 기호가 없는 비원소 자원은 slug로 가리킨다.
+// 원소는 원소 기호로, 기호가 없는 비원소는 slug로 자원을 찾는다.
 export type ResourceRef =
   { symbol: string; slug?: never } | { slug: string; symbol?: never }
 
