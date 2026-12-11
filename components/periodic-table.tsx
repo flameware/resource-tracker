@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { cn } from "cn"
 
+import { heatCell, RateText } from "@/components/heat-cell"
 import {
   heatLabel,
   resourceHref,
@@ -9,34 +10,6 @@ import {
 } from "@/lib/elements"
 import { GRID_COLS } from "@/lib/periodic-table"
 import type { ChangePeriod } from "@/lib/prices/change-rate"
-import { formatChange } from "@/lib/prices/format"
-import { heatStep } from "@/lib/prices/heatmap"
-
-// 칠한 칸은 hover에도 제 색을 지키고 테두리만 바뀐다.
-const HEAT_FILL: Record<"up" | "down", Record<1 | 2 | 3, string>> = {
-  up: {
-    1: "bg-heat-up-1 hover:bg-heat-up-1",
-    2: "bg-heat-up-2 hover:bg-heat-up-2",
-    3: "bg-heat-up-3 hover:bg-heat-up-3",
-  },
-  down: {
-    1: "bg-heat-down-1 hover:bg-heat-down-1",
-    2: "bg-heat-down-2 hover:bg-heat-down-2",
-    3: "bg-heat-down-3 hover:bg-heat-down-3",
-  },
-}
-
-function heatCell(element: HeatElement, period: ChangePeriod) {
-  if (!element.rates) return { step: null, rate: null, fill: null }
-  const rate = element.rates[period]
-  const step = heatStep(rate, period)
-  const fill = step.level === 0 ? null : HEAT_FILL[step.tone][step.level]
-  return {
-    step,
-    rate,
-    fill: fill && cn(fill, "border-transparent text-foreground"),
-  }
-}
 
 export function PeriodicTable({
   elements,
@@ -79,7 +52,7 @@ function ElementCell({
   period: ChangePeriod
 }) {
   const dimmed = element.grade === "C"
-  const { step, rate, fill } = heatCell(element, period)
+  const { step, rate, fill } = heatCell(element.rates, period)
   return (
     <Link
       href={resourceHref(element.slug)}
@@ -112,24 +85,6 @@ function ElementCell({
         className="h-2.5 text-center text-[0.625rem] leading-none font-medium"
       />
     </Link>
-  )
-}
-
-function RateText({
-  rate,
-  className,
-}: {
-  rate: number | null
-  className?: string
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn("tabular-nums", className)}
-      data-slot="change-rate"
-    >
-      {rate === null ? null : formatChange(rate)}
-    </span>
   )
 }
 
@@ -167,7 +122,7 @@ export function CategoryList({
           </h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-1">
             {elements.map((element) => {
-              const { step, rate, fill } = heatCell(element, period)
+              const { step, rate, fill } = heatCell(element.rates, period)
               return (
                 <li key={element.slug}>
                   <Link

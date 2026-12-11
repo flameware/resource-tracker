@@ -101,7 +101,7 @@ describe("SiteSearch", () => {
     expect(highlighted(dialog)?.textContent).toContain("CPER")
 
     await user.keyboard("{Enter}")
-    expect(push).toHaveBeenCalledWith("/stocks/US/CPER")
+    expect(push).toHaveBeenCalledWith("/stocks/us/CPER")
     expect(screen.queryByRole("dialog", { name: "검색" })).toBeNull()
   })
 

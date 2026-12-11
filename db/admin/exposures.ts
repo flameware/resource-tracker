@@ -15,6 +15,7 @@ import {
   isUniqueViolation,
   rejected,
   resourcePaths,
+  stockPaths,
   type MutationResult,
 } from "./mutation-result"
 
@@ -106,7 +107,7 @@ export async function addExposure(
       return rejected(DUPLICATE_EXPOSURE)
     throw error
   }
-  return touched(input.resourceId, db)
+  return touched(input, db)
 }
 
 export async function updateExposure(
@@ -122,7 +123,7 @@ export async function updateExposure(
     .where(keyOf(input))
     .returning({ resourceId: exposures.resourceId })
   if (updated.length === 0) return rejected(NOT_FOUND)
-  return touched(input.resourceId, db)
+  return touched(input, db)
 }
 
 export async function setExposureReview(
@@ -136,7 +137,7 @@ export async function setExposureReview(
     .where(keyOf(key))
     .returning({ resourceId: exposures.resourceId })
   if (updated.length === 0) return rejected(NOT_FOUND)
-  return touched(key.resourceId, db)
+  return touched(key, db)
 }
 
 export async function deleteExposure(
@@ -148,15 +149,30 @@ export async function deleteExposure(
     .where(keyOf(key))
     .returning({ resourceId: exposures.resourceId })
   if (deleted.length === 0) return rejected(NOT_FOUND)
-  return touched(key.resourceId, db)
+  return touched(key, db)
 }
 
-async function touched(resourceId: number, db: Db): Promise<MutationResult> {
-  const [row] = await db
-    .select({ slug: resources.slug })
-    .from(resources)
-    .where(eq(resources.id, resourceId))
-  return { ok: true, revalidate: resourcePaths(row ? [row.slug] : []) }
+async function touched(
+  { resourceId, stockId }: { resourceId: number; stockId: number },
+  db: Db
+): Promise<MutationResult> {
+  const [[resource], touchedStocks] = await Promise.all([
+    db
+      .select({ slug: resources.slug })
+      .from(resources)
+      .where(eq(resources.id, resourceId)),
+    db
+      .select({ market: stocks.market, ticker: stocks.ticker })
+      .from(stocks)
+      .where(eq(stocks.id, stockId)),
+  ])
+  return {
+    ok: true,
+    revalidate: [
+      ...resourcePaths(resource ? [resource.slug] : []),
+      ...stockPaths(touchedStocks),
+    ],
+  }
 }
 
 function keyOf(key: ExposureKey) {
