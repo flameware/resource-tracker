@@ -9,15 +9,12 @@ import { seedBGradePrices } from "./seed-b-grade-prices"
 import { seedElements } from "./seed-elements"
 
 const B_GRADE = [
-  "Co",
   "Dy",
   "Ga",
   "Li",
   "Mg",
   "Mn",
-  "Mo",
   "Nd",
-  "Pd",
   "Pr",
   "Rh",
   "Si",
@@ -55,7 +52,7 @@ describe("seedBGradePrices", () => {
     await seedElements(db)
   })
 
-  it("B등급 자원 14개 모두에 확정된 수동 가격이 생긴다", async () => {
+  it("B등급 자원 11개 모두에 확정된 수동 가격이 생긴다", async () => {
     await seedBGradePrices(db)
 
     const rows = await db
@@ -92,19 +89,19 @@ describe("seedBGradePrices", () => {
   it("2020년 연평균은 MCS 2025에서 가져와 그 판을 출처로 적는다", async () => {
     await seedBGradePrices(db)
 
-    const co = await resourceId(db, "Co")
+    const mg = await resourceId(db, "Mg")
     const [row] = await db
       .select({ value: schema.prices.value, source: schema.prices.source })
       .from(schema.prices)
       .where(
         and(
-          eq(schema.prices.resourceId, co),
+          eq(schema.prices.resourceId, mg),
           eq(schema.prices.month, "2020-12-01")
         )
       )
-    // USGS MCS 2025 코발트 장: U.S. spot, cathode, 달러/파운드
+    // USGS MCS 2025 마그네슘 장: U.S. spot Western, 달러/파운드
     expect(row).toEqual({
-      value: 15.7,
+      value: 2.48,
       source: "USGS Mineral Commodity Summaries 2025, 연평균",
     })
   })
@@ -151,5 +148,36 @@ describe("seedBGradePrices", () => {
         )
       )
     expect(row).toEqual({ value: 12_345, source: "직접 확인" })
+  })
+  it("A등급으로 옮긴 자원에 남은 USGS 연평균 행은 지우고, 관리 화면에서 넣은 값은 둔다", async () => {
+    const co = await resourceId(db, "Co")
+    const usgs = (month: string, source: string) => ({
+      resourceId: co,
+      month,
+      value: 20,
+      source,
+      inputMethod: "manual" as const,
+      status: "confirmed" as const,
+    })
+    // 코발트가 B등급이던 때의 시드가 남긴 행
+    await db
+      .insert(schema.prices)
+      .values([
+        usgs("2020-12-01", "USGS Mineral Commodity Summaries 2025, 연평균"),
+        usgs("2024-12-01", "USGS Mineral Commodity Summaries 2026, 연평균"),
+        usgs(
+          "2025-12-01",
+          "USGS Mineral Commodity Summaries 2026, 연평균(추정치)"
+        ),
+        usgs("2023-06-01", "직접 확인"),
+      ])
+
+    await seedBGradePrices(db)
+
+    const left = await db
+      .select({ month: schema.prices.month, source: schema.prices.source })
+      .from(schema.prices)
+      .where(eq(schema.prices.resourceId, co))
+    expect(left).toEqual([{ month: "2023-06-01", source: "직접 확인" }])
   })
 })

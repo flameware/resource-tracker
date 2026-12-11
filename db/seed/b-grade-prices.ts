@@ -33,13 +33,6 @@ const mcs2025 = (name: string, value2020: number) => ({
 
 export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
   {
-    symbol: "Co",
-    url: chapter("cobalt"),
-    usgsRow: "Price, average, dollars per pound: U.S. spot, cathode",
-    annual: { 2021: 24.21, 2022: 30.78, 2023: 17.2, 2024: 16.77, 2025: 21 },
-    mcs2025: mcs2025("cobalt", 15.7),
-  },
-  {
     symbol: "Ga",
     url: chapter("gallium"),
     usgsRow: "Price, average unit value of imports, dollars per kilogram",
@@ -74,28 +67,6 @@ export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
       "Price, average, manganese content, cost, insurance, and freight, China, dollars per metric ton unit (ore, 44% Mn)",
     annual: { 2021: 5.27, 2022: 5.97, 2023: 4.8, 2024: 5.53, 2025: 4.5 },
     mcs2025: mcs2025("manganese", 4.58),
-  },
-  {
-    symbol: "Mo",
-    url: chapter("molybdenum"),
-    usgsRow:
-      "Price, average, dollars per kilogram (U.S. molybdic oxide, 57% molybdenum content)",
-    annual: { 2021: 35.62, 2022: 41.72, 2023: 54.32, 2024: 47.72, 2025: 51 },
-    mcs2025: mcs2025("molybdenum", 19.19),
-  },
-  {
-    symbol: "Pd",
-    url: chapter("platinum-group"),
-    usgsRow:
-      "Price, dollars per troy ounce: Palladium (Engelhard unfabricated)",
-    annual: {
-      2021: 2_419.18,
-      2022: 2_133.81,
-      2023: 1_351.66,
-      2024: 994.9,
-      2025: 1_100,
-    },
-    mcs2025: mcs2025("platinum-group", 2_205.27),
   },
   {
     symbol: "Rh",
