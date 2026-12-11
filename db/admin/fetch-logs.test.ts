@@ -60,6 +60,7 @@ describe("lastSuccessBySource", () => {
       { source: "pink_sheet", ranAt: new Date("2026-12-08T21:00:00Z") },
       { source: "fred", ranAt: new Date("2026-12-08T21:00:05Z") },
       { source: "imf", ranAt: null },
+      { source: "customs_kr", ranAt: null },
     ])
   })
 
@@ -69,6 +70,7 @@ describe("lastSuccessBySource", () => {
       { source: "pink_sheet", ranAt: null },
       { source: "fred", ranAt: null },
       { source: "imf", ranAt: null },
+      { source: "customs_kr", ranAt: null },
     ])
   })
 })

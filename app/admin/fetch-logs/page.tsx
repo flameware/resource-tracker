@@ -7,6 +7,7 @@ const SOURCE_LABELS: Record<PriceSource, string> = {
   pink_sheet: "Pink Sheet",
   fred: "FRED",
   imf: "IMF",
+  customs_kr: "관세청",
 }
 
 const OUTCOME_LABELS: Record<FetchOutcome, string> = {

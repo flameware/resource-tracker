@@ -176,7 +176,7 @@ export type PricingSeed = {
   grade: Grade
   /**
    * 자동 수집 출처와 출처 안의 시리즈 이름(Pink Sheet는 `Monthly Prices` 시트의 열 이름, FRED는 시리즈 ID,
-   * IMF는 `External` 시트 1행의 코드이고 코드가 없는 열은 2행의 설명).
+   * IMF는 `External` 시트 1행의 코드이고 코드가 없는 열은 2행의 설명, 관세청은 10자리 HS 코드).
    */
   priceSource?: PriceSource
   priceSeries?: string
@@ -285,6 +285,15 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     kgPerUnit: 1000,
     ...imf("Silicon Lumps CIF NWE (US$/MT)"),
   },
+  // A등급: 한국 관세청 수입 실적(공공데이터포털)으로 낸 월 수입 단가(#57). 시리즈는 HS 코드다.
+  Ga: {
+    grade: "A",
+    benchmarkLabel: "한국 갈륨 수입 단가(CIF)",
+    tradeUnit: "kg",
+    kgPerUnit: 1,
+    priceSource: "customs_kr",
+    priceSeries: "8112923000",
+  },
   // B등급: 거래되지만 무료 자동 수집이 어려움(분기 1회 수동 입력). 가격 지표와 단위는 초기 가격의
   // 출처인 USGS Mineral Commodity Summaries의 가격 행을 따른다(`b-grade-prices.ts`).
   Rh: {
@@ -292,12 +301,6 @@ export const ELEMENT_PRICING: Record<string, PricingSeed> = {
     benchmarkLabel: "미국 Engelhard 미가공 금속",
     tradeUnit: "troy oz",
     kgPerUnit: TROY_OZ_KG,
-  },
-  Ga: {
-    grade: "B",
-    benchmarkLabel: "미국 갈륨 금속 수입 단가",
-    tradeUnit: "kg",
-    kgPerUnit: 1,
   },
   Mg: {
     grade: "B",

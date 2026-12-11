@@ -1,6 +1,7 @@
 /**
  * Pink Sheet 월별 과거 데이터 전체(1960년~), FRED 시리즈 전체(우라늄 1992년~), IMF 국제 원자재 가격
- * 전체(코발트 1981년~)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다. `FRED_API_KEY`가 없으면 FRED만 건너뛰고 로그에 이유를 남긴다.
+ * 전체(코발트 1981년~), 관세청 수입 단가(갈륨 2017년~전월)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
+ * `FRED_API_KEY`나 `DATA_GO_KR_SERVICE_KEY`가 없으면 그 출처만 건너뛰고 로그에 이유를 남긴다.
  *
  *   npm run prices:backfill
  *
@@ -15,13 +16,21 @@ import { Pool } from "pg"
 
 import { pgConnection } from "../db/connection"
 import type { Db } from "../db/index"
+import {
+  CustomsKrKeyMissingError,
+  importCustomsKr,
+} from "../db/prices/customs-kr"
 import { messageOf, withFetchLog, type FetchRun } from "../db/prices/fetch-log"
 import { FredKeyMissingError, importFred } from "../db/prices/fred"
 import { importImf } from "../db/prices/imf"
 import { importPinkSheet } from "../db/prices/pink-sheet"
 import * as schema from "../db/schema"
+import { previousMonthKst } from "../lib/prices/customs-kr"
 import { downloadImf } from "../lib/prices/imf"
 import { downloadPinkSheet } from "../lib/prices/pink-sheet"
+
+// 관세청 갈륨 수입 단가의 과거 적재 시작 달. 2017년부터 수입량 50kg 넘는 달이 꾸준히 있다.
+const CUSTOMS_KR_FROM = "2017-01"
 
 async function main() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local")
@@ -66,6 +75,21 @@ async function main() {
           message: `backfill ${file.url} (Last-Modified ${modified})`,
         }
       }),
+      await backfill("관세청", "customs_kr", db, async () => {
+        const months = {
+          from: CUSTOMS_KR_FROM,
+          to: previousMonthKst(new Date()),
+        }
+        const run = await importCustomsKr(
+          {
+            apiKey: process.env.DATA_GO_KR_SERVICE_KEY,
+            months,
+            holdLargeMoves: false,
+          },
+          db
+        )
+        return { ...run, message: `backfill ${run.message}` }
+      }),
     ]
 
     const summary = await db.execute<{
@@ -99,7 +123,7 @@ async function main() {
   }
 }
 
-// 키가 없어 건너뛴 FRED는 실패로 치지 않는다.
+// 키가 없어 건너뛴 FRED·관세청은 실패로 치지 않는다.
 async function backfill(
   label: string,
   source: schema.PriceSource,
@@ -114,7 +138,10 @@ async function backfill(
     )
     return "ok"
   } catch (error) {
-    if (error instanceof FredKeyMissingError) {
+    if (
+      error instanceof FredKeyMissingError ||
+      error instanceof CustomsKrKeyMissingError
+    ) {
       process.stdout.write(`${label}: 건너뜀 — ${error.message}\n`)
       return "skipped"
     }

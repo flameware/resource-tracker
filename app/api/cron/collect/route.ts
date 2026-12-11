@@ -18,6 +18,7 @@ export async function GET(request: Request): Promise<Response> {
 
   const report = await collectPrices({
     fredApiKey: process.env.FRED_API_KEY,
+    customsKrApiKey: process.env.DATA_GO_KR_SERVICE_KEY,
     revalidate: (paths) => {
       for (const path of paths) revalidatePath(path)
     },

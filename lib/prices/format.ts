@@ -58,6 +58,11 @@ const CREDITS: Record<string, SourceCredit> = {
     name: "International Monetary Fund, Primary Commodity Prices",
     url: "https://www.imf.org/en/research/commodity-prices",
   },
+  // 공공데이터포털 이용허락범위는 제한 없음이다. 그 달 수입금액 합 ÷ 수입량 합이다.
+  customs_kr: {
+    name: "관세청 수출입무역통계(공공데이터포털)",
+    url: "https://www.data.go.kr/data/15100475/openapi.do",
+  },
 }
 
 export function priceSourceCredit(source: string): SourceCredit {

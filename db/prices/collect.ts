@@ -1,12 +1,13 @@
 /**
  * 일일 가격 수집기. Vercel Cron이 부르는 라우트(`app/api/cron/collect`)의 본체다.
  *
- * - Pink Sheet, FRED, IMF를 차례로 확인한다. 출처 갱신일이 마지막으로 반영한 갱신일과 같으면
+ * - Pink Sheet, FRED, IMF, 관세청을 차례로 확인한다. 출처 갱신일이 마지막으로 반영한 갱신일과 같으면
  *   내려받거나 적용하지 않고 `unchanged`로 남긴다.
  *   - Pink Sheet: 조건부 GET(If-Modified-Since)이 304면 내려받지 않는다. 받았어도 시트 A4의
  *     갱신일이 같으면 적용하지 않는다.
  *   - FRED: 시리즈 `last_updated`가 같으면 관측값을 받지 않는다.
  *   - IMF: 파일 안에 갱신일이 없어 Last-Modified 날짜를 갱신일로 쓴다. 조건부 GET이 304면 내려받지 않는다.
+ *   - 관세청: 갱신일이 없고 최근 달이 정정되므로 매번 전월까지 최근 12개월을 다시 받는다. 키가 없으면 건너뛴다.
  * - 새 달에는 50% 급변 보류 규칙을 켠다(과거 적재는 끈다, #15).
  * - 한 출처의 실패는 `failed`로 남기고 다음 출처로 넘어간다.
  * - 값이 바뀌면 홈과 그 자원의 상세 페이지(비원소면 비원소 탭도)만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
@@ -15,6 +16,7 @@
  */
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
+import { addMonths, previousMonthKst } from "@/lib/prices/customs-kr"
 import { downloadImf } from "@/lib/prices/imf"
 import { downloadPinkSheet } from "@/lib/prices/pink-sheet"
 
@@ -27,18 +29,24 @@ import {
   type ApplyResult,
   type PriceCounts,
 } from "./apply-prices"
+import { importCustomsKr } from "./customs-kr"
 import { messageOf, withFetchLog, type FetchRun } from "./fetch-log"
 import { importFred } from "./fred"
 import { importImf } from "./imf"
 import { importPinkSheet } from "./pink-sheet"
 
-// 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 세 출처 합이 60초 안이다.
-const SOURCE_TIMEOUT_MS = 15_000
+// 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 네 출처 합이 60초 안이다.
+const SOURCE_TIMEOUT_MS = 12_000
+// 관세청은 매번 전월까지 이만큼을 다시 받는다(한 요청의 최대 기간).
+const CUSTOMS_KR_RECENT_MONTHS = 12
 
 export type CollectOptions = {
   fredApiKey: string | undefined
+  customsKrApiKey: string | undefined
   revalidate: (paths: string[]) => void
   fetch?: typeof fetch
+  /** 관세청 조회 기간의 기준 시각. 기본은 지금이다. */
+  now?: Date
 }
 
 export type SourceReport = PriceCounts & {
@@ -66,6 +74,19 @@ export async function collectPrices(
     ["pink_sheet", (f) => collectPinkSheet(f, db)],
     ["fred", (f) => collectFred(f, options.fredApiKey, db)],
     ["imf", (f) => collectImf(f, db)],
+    [
+      "customs_kr",
+      (f) =>
+        importCustomsKr(
+          {
+            apiKey: options.customsKrApiKey,
+            months: recentMonths(options.now ?? new Date()),
+            holdLargeMoves: true,
+            fetch: f,
+          },
+          db
+        ),
+    ],
   ]
 
   const sources: SourceReport[] = []
@@ -152,6 +173,12 @@ async function collectImf(fetchImpl: typeof fetch, db: Db): Promise<SourceRun> {
     db
   )
   return { ...run, message: run.message ?? file.url }
+}
+
+/** 한국 시간 기준 전월까지의 최근 12개월. */
+function recentMonths(now: Date) {
+  const to = previousMonthKst(now)
+  return { from: addMonths(to, 1 - CUSTOMS_KR_RECENT_MONTHS), to }
 }
 
 // 마지막으로 반영(updated)하거나 확인(unchanged)한 출처 갱신일. 실패한 실행은 치지 않는다.

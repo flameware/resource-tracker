@@ -38,7 +38,12 @@ export const REVIEW_STATUSES = ["draft", "reviewed"] as const
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number]
 
 /** 자동 수집 출처. 손 입력 자원(B등급)은 출처 열을 비운다. */
-export const PRICE_SOURCES = ["pink_sheet", "fred", "imf"] as const
+export const PRICE_SOURCES = [
+  "pink_sheet",
+  "fred",
+  "imf",
+  "customs_kr",
+] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
 export const INPUT_METHODS = ["auto", "manual"] as const
