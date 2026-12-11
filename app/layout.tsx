@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Geist_Mono, IBM_Plex_Sans, Raleway } from "next/font/google"
 
 import "./globals.css"
@@ -19,6 +20,15 @@ const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
+
+export const metadata: Metadata = {
+  title: "자원 트래커",
+  appleWebApp: {
+    capable: true,
+    title: "자원 트래커",
+    statusBarStyle: "default",
+  },
+}
 
 export default function RootLayout({
   children,
