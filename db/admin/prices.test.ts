@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { applyPrices } from "../prices/apply-prices"
 import * as schema from "../schema"
 import { seedElements } from "../seed/seed-elements"
+import { seedNonElements } from "../seed/seed-non-elements"
 import { createTestDb, type TestDb } from "../test-db"
 import {
   confirmHeldPrice,
@@ -256,6 +257,34 @@ describe("보류 가격", () => {
       source: "pink_sheet",
     })
     expect(await listHeldPrices(db)).toHaveLength(1)
+  })
+
+  it("비원소 자원의 보류 가격을 확정하면 비원소 탭도 다시 생성한다", async () => {
+    await seedNonElements(db)
+    const [wheat] = await db
+      .select({ id: schema.resources.id })
+      .from(schema.resources)
+      .where(eq(schema.resources.slug, "wheat"))
+    await applyPrices(
+      [{ resourceId: wheat!.id, month: "2026-10-01", value: 200 }],
+      { source: "pink_sheet", holdLargeMoves: false },
+      db
+    )
+    await applyPrices(
+      [{ resourceId: wheat!.id, month: "2026-11-01", value: 400 }],
+      { source: "pink_sheet", holdLargeMoves: true },
+      db
+    )
+
+    const result = await confirmHeldPrice(
+      { resourceId: wheat!.id, month: "2026-11-01" },
+      db
+    )
+
+    expect(result).toEqual({
+      ok: true,
+      revalidate: ["/", "/non-elements", "/resources/wheat"],
+    })
   })
 
   it("값을 고쳐 확정하면 수동 값이 되어 수집기가 되돌리지 않는다", async () => {

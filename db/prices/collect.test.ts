@@ -361,7 +361,7 @@ describe("collectPrices", () => {
     expect(revalidated.flat()).not.toContain("/resources/copper")
   })
 
-  it("비원소 자원도 같은 Pink Sheet에서 수집하고 그 상세 페이지를 다시 생성한다", async () => {
+  it("비원소 자원도 같은 Pink Sheet에서 수집하고 그 상세 페이지와 비원소 탭을 다시 생성한다", async () => {
     await seedNonElements(db)
     const headers = [...SERIES, ...NON_ELEMENTS.map((r) => r.priceSeries)]
     const file = await pinkSheetWorkbook(
@@ -398,7 +398,10 @@ describe("collectPrices", () => {
       { month: "2026-11-01", value: 211.8 },
     ])
     expect(revalidated.flat()).toEqual(
-      expect.arrayContaining(NON_ELEMENTS.map((r) => `/resources/${r.slug}`))
+      expect.arrayContaining([
+        "/non-elements",
+        ...NON_ELEMENTS.map((r) => `/resources/${r.slug}`),
+      ])
     )
   })
 })

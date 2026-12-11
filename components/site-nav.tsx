@@ -4,8 +4,11 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "cn"
 
+import { NON_ELEMENTS_PATH } from "@/lib/non-elements"
+
 const SITE_SECTIONS = [
   { href: "/", label: "주기율표" },
+  { href: NON_ELEMENTS_PATH, label: "비원소 자원" },
   { href: "/stocks", label: "종목" },
 ] as const
 

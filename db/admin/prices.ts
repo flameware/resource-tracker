@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core"
 
 import { getDb, type Db } from "../index"
 import * as schema from "../schema"
-import { rejected, resourcePaths, type MutationResult } from "./mutation-result"
+import { pricePaths, rejected, type MutationResult } from "./mutation-result"
 
 export type ManualPriceInput = {
   resourceId: number
@@ -28,7 +28,11 @@ export async function saveManualPrice(
   db: Db = getDb()
 ): Promise<SaveManualPriceResult> {
   const [resource] = await db
-    .select({ slug: schema.resources.slug, grade: schema.resources.grade })
+    .select({
+      slug: schema.resources.slug,
+      kind: schema.resources.kind,
+      grade: schema.resources.grade,
+    })
     .from(schema.resources)
     .where(eq(schema.resources.id, input.resourceId))
   if (!resource) return rejected("없는 자원입니다.")
@@ -68,7 +72,7 @@ export async function saveManualPrice(
         target: [schema.prices.resourceId, schema.prices.month],
         set: row,
       })
-    return { ok: true, revalidate: resourcePaths([resource.slug]) }
+    return { ok: true, revalidate: pricePaths([resource]) }
   })
 }
 
@@ -166,7 +170,11 @@ export async function confirmHeldPrice(
 ): Promise<MutationResult> {
   return db.transaction(async (tx) => {
     const [held] = await tx
-      .select({ value: schema.prices.value, slug: schema.resources.slug })
+      .select({
+        value: schema.prices.value,
+        slug: schema.resources.slug,
+        kind: schema.resources.kind,
+      })
       .from(schema.prices)
       .innerJoin(
         schema.resources,
@@ -193,7 +201,7 @@ export async function confirmHeldPrice(
           : { status: "confirmed" }
       )
       .where(priceKey(input.resourceId, input.month))
-    return { ok: true, revalidate: resourcePaths([held.slug]) }
+    return { ok: true, revalidate: pricePaths([held]) }
   })
 }
 

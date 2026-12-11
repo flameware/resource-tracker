@@ -31,13 +31,14 @@ export type CategoryGroup<T extends ElementCard = ElementCard> = {
 
 const NO_RATES: Rates = { "1m": null, "1y": null, "5y": null }
 
-export function withRates(
-  elements: readonly ElementCard[],
+export function withRates<T extends { slug: string; grade: Grade }>(
+  resources: readonly T[],
   rates: ReadonlyMap<string, Rates>
-): HeatElement[] {
-  return elements.map((element) => ({
-    ...element,
-    rates: element.grade === "C" ? null : (rates.get(element.slug) ?? NO_RATES),
+): (T & { rates: Rates | null })[] {
+  return resources.map((resource) => ({
+    ...resource,
+    rates:
+      resource.grade === "C" ? null : (rates.get(resource.slug) ?? NO_RATES),
   }))
 }
 
@@ -68,9 +69,16 @@ export function elementLabel(element: ElementCard): string {
 }
 
 export function heatLabel(element: HeatElement, period: ChangePeriod): string {
-  const base = elementLabel(element)
-  if (!element.rates) return base
-  const rate = element.rates[period]
+  return withRateLabel(elementLabel(element), element.rates, period)
+}
+
+export function withRateLabel(
+  base: string,
+  rates: Rates | null,
+  period: ChangePeriod
+): string {
+  if (!rates) return base
+  const rate = rates[period]
   return `${base}, ${periodLabel(period)} ${rate === null ? "변동률 없음" : formatChange(rate)}`
 }
 
