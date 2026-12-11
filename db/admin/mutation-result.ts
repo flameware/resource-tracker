@@ -1,3 +1,7 @@
+import { stockDetailHref } from "@/lib/stocks"
+
+import type { Market } from "../schema"
+
 export type MutationResult =
   { ok: true; revalidate: string[] } | { ok: false; error: string }
 
@@ -9,6 +13,13 @@ export function resourcePaths(slugs: Iterable<string>): string[] {
   const unique = [...new Set(slugs)].sort()
   if (unique.length === 0) return []
   return ["/", ...unique.map((slug) => `/resources/${slug}`)]
+}
+
+export function stockPaths(
+  list: Iterable<{ market: Market; ticker: string }>
+): string[] {
+  const details = [...list].map((s) => stockDetailHref(s.market, s.ticker))
+  return ["/stocks", ...[...new Set(details)].sort()]
 }
 
 // Drizzle은 드라이버 에러를 `cause`로 감싼다.

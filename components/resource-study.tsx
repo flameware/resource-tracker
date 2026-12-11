@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { cn } from "cn"
 
 import type { ResourceDetail } from "@/db/queries/resources"
@@ -12,6 +13,7 @@ import {
   type ExposureItem,
   type ShareRow,
 } from "@/lib/study"
+import { stockDetailHref } from "@/lib/stocks"
 
 import { DraftBadge, Section } from "./detail-section"
 
@@ -163,17 +165,23 @@ function ExposureCard({ exposure: e }: { exposure: ExposureItem }) {
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Link
+          href={stockDetailHref(e.market, e.ticker)}
+          className="font-medium break-words underline-offset-2 hover:underline"
+        >
+          {e.name}
+        </Link>
+        {e.reviewStatus === "draft" && <DraftBadge />}
         <a
           href={quoteUrl(e.market, e.ticker)}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium break-words underline-offset-2 hover:underline"
+          className="ms-auto text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
         >
-          {e.name}
+          시세
           <span aria-hidden> ↗</span>
-          <span className="sr-only"> (새 탭에서 시세 보기)</span>
+          <span className="sr-only"> (새 탭에서 {e.name} 시세 보기)</span>
         </a>
-        {e.reviewStatus === "draft" && <DraftBadge />}
       </div>
       <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
         <span className="tabular-nums">{e.ticker}</span>
