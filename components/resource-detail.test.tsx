@@ -43,7 +43,7 @@ async function seedCopperStudy(copper: number) {
     .update(schema.resources)
     .set({
       summary: "전기를 잘 통해 전선과 모터에 쓰는 산업금속이다.",
-      priceDrivers: "중국 건설·전력망 투자와 칠레·페루 광산 공급 차질",
+      priceDrivers: "중국 건설·전력망 투자\n칠레·페루 광산 공급 차질\n",
     })
     .where(eq(schema.resources.id, copper))
   await db.insert(schema.productions).values([
@@ -241,6 +241,13 @@ describe("공부 섹션", () => {
     expect(study).toContain("전기를 잘 통해 전선과 모터에 쓰는 산업금속이다.")
     expect(study).toContain("가격을 움직이는 요인")
     expect(study).toContain("중국 건설·전력망 투자")
+  })
+
+  it("가격 요인을 줄마다 한 항목으로 나열한다", async () => {
+    const html = await render("copper")
+
+    expect(html).toContain("<li>중국 건설·전력망 투자</li>")
+    expect(html).toContain("<li>칠레·페루 광산 공급 차질</li>")
   })
 
   it("주요 생산국을 한글 이름으로, 비중 순으로, 나머지는 기타로 묶어 기준 연도와 함께 보여준다", async () => {
