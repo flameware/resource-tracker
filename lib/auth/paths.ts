@@ -2,6 +2,11 @@
 export const LOGIN_PATH = "/login"
 export const ADMIN_HOME = "/admin"
 
+export function isPublicPath(pathname: string): boolean {
+  if (pathname === LOGIN_PATH) return false
+  return pathname !== ADMIN_HOME && !pathname.startsWith(`${ADMIN_HOME}/`)
+}
+
 // `next`는 누구나 바꿀 수 있으므로 `/admin` 아래만 받는다(열린 리디렉트 방지).
 export function afterLoginPath(next: unknown): string {
   if (typeof next !== "string") return ADMIN_HOME
