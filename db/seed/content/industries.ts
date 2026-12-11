@@ -1,6 +1,7 @@
 import { BATTERY_LIGHT_METALS_INDUSTRIES } from "./industries-battery-light-metals"
 import { ENERGY_INDUSTRIES } from "./industries-energy"
 import { GRAIN_SOFT_INDUSTRIES } from "./industries-grain-soft"
+import { MINOR_METALS_INDUSTRIES } from "./industries-minor-metals"
 import { RARE_EARTH_INDUSTRIES } from "./industries-rare-earths"
 import { TECH_ALLOY_PGM_INDUSTRIES } from "./industries-tech-alloy-pgm"
 
@@ -51,6 +52,7 @@ export const INDUSTRIES = [
   ...BATTERY_LIGHT_METALS_INDUSTRIES,
   ...RARE_EARTH_INDUSTRIES,
   ...TECH_ALLOY_PGM_INDUSTRIES,
+  ...MINOR_METALS_INDUSTRIES,
 ] as const satisfies readonly {
   slug: string
   nameKo: string
