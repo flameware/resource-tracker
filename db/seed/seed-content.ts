@@ -6,7 +6,7 @@ import type { Db } from "../index"
 import * as schema from "../schema"
 import { CONTENT } from "./content"
 import { INDUSTRIES } from "./content/industries"
-import type { ContentSeed, StockSeed } from "./content/types"
+import type { ContentSeed, ResourceRef, StockSeed } from "./content/types"
 
 export type ContentSeedResult = {
   resources: number
@@ -39,6 +39,14 @@ export function collectStocks(contents: readonly ContentSeed[]): StockSeed[] {
   }
   return [...stocks.values()]
 }
+
+const resourceWhere = (ref: ResourceRef) =>
+  ref.symbol !== undefined
+    ? eq(schema.resources.symbol, ref.symbol)
+    : eq(schema.resources.slug, ref.slug)
+
+const resourceLabel = (ref: ResourceRef) =>
+  ref.symbol !== undefined ? `symbol ${ref.symbol}` : `slug ${ref.slug}`
 
 export async function seedContent(
   db: Db,
@@ -87,8 +95,9 @@ export async function seedContent(
           reviewStatus: schema.resources.reviewStatus,
         })
         .from(schema.resources)
-        .where(eq(schema.resources.symbol, content.symbol))
-      if (!resource) throw new Error(`no resource for symbol ${content.symbol}`)
+        .where(resourceWhere(content))
+      if (!resource)
+        throw new Error(`no resource for ${resourceLabel(content)}`)
 
       if (resource.reviewStatus === "draft") {
         await writeStudyContent(tx, resource.id, content, industryId)
