@@ -54,7 +54,7 @@ async function main() {
     ]
 
     const summary = await db.execute<{
-      symbol: string
+      name: string
       source: string
       rows: number
       held: number
@@ -62,7 +62,7 @@ async function main() {
       last: string
       recent_confirmed: number
     }>(sql`
-      select r.symbol, r.price_source as source, count(*)::int as rows,
+      select coalesce(r.symbol, r.slug) as name, r.price_source as source, count(*)::int as rows,
              count(*) filter (where p.status = 'held')::int as held,
              min(p.month)::text as first, max(p.month)::text as last,
              count(*) filter (
@@ -71,11 +71,11 @@ async function main() {
              )::int as recent_confirmed
       from resources r join prices p on p.resource_id = r.id
       where r.price_source is not null
-      group by r.id, r.symbol order by r.atomic_number
+      group by r.id order by r.atomic_number nulls last, r.slug
     `)
     for (const r of summary.rows) {
       process.stdout.write(
-        `  ${r.symbol.padEnd(2)} [${r.source}] ${r.first}–${r.last} ${r.rows}개월, 보류 ${r.held}, 최근 60개월 중 확정 ${r.recent_confirmed}\n`
+        `  ${r.name.padEnd(11)} [${r.source}] ${r.first}–${r.last} ${r.rows}개월, 보류 ${r.held}, 최근 60개월 중 확정 ${r.recent_confirmed}\n`
       )
     }
     if (outcomes.includes("failed")) process.exitCode = 1

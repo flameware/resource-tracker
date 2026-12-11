@@ -1,5 +1,5 @@
 /**
- * 118개 원소 자원과 카테고리를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
+ * 118개 원소 자원, 비원소 자원 15개와 카테고리를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
  *
  *   npm run db:seed
  *
@@ -14,6 +14,7 @@ import { Pool } from "pg"
 import { pgConnection } from "../db/connection"
 import * as schema from "../db/schema"
 import { seedElements } from "../db/seed/seed-elements"
+import { seedNonElements } from "../db/seed/seed-non-elements"
 
 async function main() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local")
@@ -22,9 +23,13 @@ async function main() {
 
   const pool = new Pool(pgConnection(url, process.env.DATABASE_SSL_CA))
   try {
-    const result = await seedElements(drizzle(pool, { schema }))
+    const db = drizzle(pool, { schema })
+    const elements = await seedElements(db)
+    const nonElements = await seedNonElements(db)
     process.stdout.write(
-      `시드: 원소 ${result.elements}개, 카테고리 ${result.categories}개, 카테고리 연결 ${result.links}개\n`
+      `시드: 원소 ${elements.elements}개, 비원소 ${nonElements.resources}개, ` +
+        `카테고리 ${elements.categories + nonElements.categories}개, ` +
+        `카테고리 연결 ${elements.links + nonElements.links}개\n`
     )
   } finally {
     await pool.end()
