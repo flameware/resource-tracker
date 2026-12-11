@@ -169,6 +169,17 @@ describe("saveManualPriceAction", () => {
     expect((await stored(lithium))[0]).toMatchObject({ value: 10100 })
   })
 
+  it("B등급이 아닌 자원은 저장하지 않는다", async () => {
+    const result = await saveManualPriceAction(
+      {},
+      form({ ...LITHIUM_NOVEMBER(), resourceId: String(copper) })
+    )
+
+    expect(result).toMatchObject({ status: "error" })
+    expect(await stored(copper)).toHaveLength(2)
+    expect(state.revalidatePath).not.toHaveBeenCalled()
+  })
+
   it("출처가 비면 저장하지 않는다", async () => {
     const result = await saveManualPriceAction(
       {},

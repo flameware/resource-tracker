@@ -8,7 +8,7 @@ import { createTestDb, type TestDb } from "../test-db"
 import {
   confirmHeldPrice,
   listHeldPrices,
-  listPriceResources,
+  listManualPriceResources,
   saveManualPrice,
 } from "./prices"
 
@@ -68,15 +68,14 @@ describe("saveManualPrice", () => {
   })
 
   it("같은 연월에 값이 있으면 덮어쓰지 않고 기존 값을 알린다", async () => {
-    const copper = await resourceId("Cu")
     await applyPrices(
-      [{ resourceId: copper, month: "2026-11-01", value: 13109 }],
+      [{ resourceId: lithium, month: "2026-11-01", value: 13109 }],
       { source: "pink_sheet", holdLargeMoves: false },
       db
     )
 
     const result = await saveManualPrice(
-      { resourceId: copper, month: "2026-11-01", value: 13000, source: "LME" },
+      { resourceId: lithium, month: "2026-11-01", value: 13000, source: "LME" },
       db
     )
 
@@ -89,22 +88,21 @@ describe("saveManualPrice", () => {
         source: "pink_sheet",
       },
     })
-    expect(await stored(copper)).toMatchObject([
+    expect(await stored(lithium)).toMatchObject([
       { value: 13109, inputMethod: "auto" },
     ])
   })
 
   it("덮어쓰기를 확인하면 자동 값도 수동 값이 된다", async () => {
-    const copper = await resourceId("Cu")
     await applyPrices(
-      [{ resourceId: copper, month: "2026-11-01", value: null }],
+      [{ resourceId: lithium, month: "2026-11-01", value: null }],
       { source: "pink_sheet", holdLargeMoves: false },
       db
     )
 
     const result = await saveManualPrice(
       {
-        resourceId: copper,
+        resourceId: lithium,
         month: "2026-11-01",
         value: 13000,
         source: "LME",
@@ -113,8 +111,8 @@ describe("saveManualPrice", () => {
       db
     )
 
-    expect(result).toEqual({ status: "saved", slug: "copper" })
-    expect(await stored(copper)).toEqual([
+    expect(result).toEqual({ status: "saved", slug: "lithium" })
+    expect(await stored(lithium)).toEqual([
       {
         month: "2026-11-01",
         value: 13000,
@@ -123,6 +121,22 @@ describe("saveManualPrice", () => {
         source: "LME",
       },
     ])
+  })
+
+  it("B등급이 아닌 자원은 저장하지 않는다", async () => {
+    const copper = await resourceId("Cu")
+    expect(
+      await saveManualPrice(
+        {
+          resourceId: copper,
+          month: "2026-11-01",
+          value: 13000,
+          source: "LME",
+        },
+        db
+      )
+    ).toEqual({ status: "not_grade_b" })
+    expect(await stored(copper)).toEqual([])
   })
 
   it("없는 자원이면 저장하지 않는다", async () => {
@@ -137,15 +151,14 @@ describe("saveManualPrice", () => {
 
 describe("수집기는 수동 입력한 달을 건드리지 않는다", () => {
   it("일일 수집의 다른 값도 수동 값을 바꾸지 않는다", async () => {
-    const copper = await resourceId("Cu")
     await applyPrices(
-      [{ resourceId: copper, month: "2026-11-01", value: 13109 }],
+      [{ resourceId: lithium, month: "2026-11-01", value: 13109 }],
       { source: "pink_sheet", holdLargeMoves: false },
       db
     )
     await saveManualPrice(
       {
-        resourceId: copper,
+        resourceId: lithium,
         month: "2026-11-01",
         value: 13000,
         source: "LME",
@@ -155,14 +168,14 @@ describe("수집기는 수동 입력한 달을 건드리지 않는다", () => {
     )
 
     const result = await applyPrices(
-      [{ resourceId: copper, month: "2026-11-01", value: 25000 }],
+      [{ resourceId: lithium, month: "2026-11-01", value: 25000 }],
       { source: "pink_sheet", holdLargeMoves: true },
       db
     )
 
     expect(result).toMatchObject({ inserted: 0, revised: 0, held: 0 })
     expect(result.changedResourceIds).toEqual([])
-    expect(await stored(copper)).toEqual([
+    expect(await stored(lithium)).toEqual([
       {
         month: "2026-11-01",
         value: 13000,
@@ -278,13 +291,12 @@ describe("보류 가격", () => {
   })
 })
 
-describe("listPriceResources", () => {
-  it("B등급 자원을 먼저, 이름순으로 거래 단위와 함께 돌려준다", async () => {
-    const resources = await listPriceResources(db)
+describe("listManualPriceResources", () => {
+  it("B등급 자원만 이름순으로 거래 단위와 함께 돌려준다", async () => {
+    const resources = await listManualPriceResources(db)
 
-    const firstOther = resources.findIndex((r) => r.grade !== "B")
-    expect(firstOther).toBeGreaterThan(0)
-    expect(resources.slice(firstOther).every((r) => r.grade !== "B")).toBe(true)
+    expect(resources.length).toBeGreaterThan(0)
+    expect(resources.every((r) => r.grade === "B")).toBe(true)
     expect(resources.find((r) => r.slug === "palladium")).toEqual({
       id: expect.any(Number),
       slug: "palladium",
@@ -292,6 +304,5 @@ describe("listPriceResources", () => {
       grade: "B",
       tradeUnit: "troy oz",
     })
-    expect(resources).toHaveLength(118)
   })
 })

@@ -1,12 +1,12 @@
 import { HeldPriceRow } from "@/components/admin/held-price-row"
 import { ManualPriceForm } from "@/components/admin/manual-price-form"
-import { listHeldPrices, listPriceResources } from "@/db/admin/prices"
+import { listHeldPrices, listManualPriceResources } from "@/db/admin/prices"
 import { requireAdmin } from "@/lib/auth/guard"
 
 export default async function AdminPricesPage() {
   await requireAdmin()
   const [resources, held] = await Promise.all([
-    listPriceResources(),
+    listManualPriceResources(),
     listHeldPrices(),
   ])
 
@@ -14,7 +14,9 @@ export default async function AdminPricesPage() {
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-xl font-semibold">가격 입력</h1>
+          <h1 className="font-heading text-xl font-semibold">
+            B등급 가격 입력
+          </h1>
           <p className="text-sm text-muted-foreground">
             손으로 넣은 달은 수집기가 다시 건드리지 않습니다. 자동 값을 덮어쓰면
             그 달도 수동 값이 됩니다.

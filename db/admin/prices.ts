@@ -32,16 +32,18 @@ export type SaveManualPriceResult =
   | { status: "saved"; slug: string }
   | { status: "exists"; existing: ExistingPrice }
   | { status: "not_found" }
+  | { status: "not_grade_b" }
 
 export async function saveManualPrice(
   input: ManualPriceInput,
   db: Db = getDb()
 ): Promise<SaveManualPriceResult> {
   const [resource] = await db
-    .select({ slug: schema.resources.slug })
+    .select({ slug: schema.resources.slug, grade: schema.resources.grade })
     .from(schema.resources)
     .where(eq(schema.resources.id, input.resourceId))
   if (!resource) return { status: "not_found" }
+  if (resource.grade !== "B") return { status: "not_grade_b" }
 
   return db.transaction(async (tx) => {
     const [existing] = await tx
@@ -83,8 +85,7 @@ export type PriceResource = {
   tradeUnit: string | null
 }
 
-/** 수동 입력 폼의 자원 목록. B등급(손 입력)을 먼저 둔다. */
-export async function listPriceResources(
+export async function listManualPriceResources(
   db: Db = getDb()
 ): Promise<PriceResource[]> {
   return db
@@ -96,10 +97,8 @@ export async function listPriceResources(
       tradeUnit: schema.resources.tradeUnit,
     })
     .from(schema.resources)
-    .orderBy(
-      sql`${schema.resources.grade} <> 'B'`,
-      asc(schema.resources.nameKo)
-    )
+    .where(eq(schema.resources.grade, "B"))
+    .orderBy(asc(schema.resources.nameKo))
 }
 
 export type HeldPrice = {

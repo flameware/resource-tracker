@@ -208,7 +208,9 @@ describe("seedContent", () => {
   })
 
   it("이미 있는 종목은 (시장, 티커)로 찾고 이름을 덮어쓰지 않는다", async () => {
-    await db.insert(schema.stocks).values({ ...FCX, name: "관리자가 고친 이름" })
+    await db
+      .insert(schema.stocks)
+      .values({ ...FCX, name: "관리자가 고친 이름" })
     await seedContent(db, [COPPER])
     const fcx = await db
       .select()
@@ -224,7 +226,11 @@ describe("seedContent", () => {
   it("이미 있는 산업은 slug로 찾고 이름·설명을 덮어쓰지 않는다", async () => {
     await db
       .insert(schema.industries)
-      .values({ slug: "construction", nameKo: "관리자 건설", description: "메모" })
+      .values({
+        slug: "construction",
+        nameKo: "관리자 건설",
+        description: "메모",
+      })
     await seedContent(db, [COPPER])
     const [construction] = await db
       .select()

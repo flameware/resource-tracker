@@ -6,13 +6,10 @@ import { Input } from "@ui-sdk/react/input"
 import {
   Select,
   SelectContent,
-  SelectGroup,
-  SelectGroupLabel,
   SelectItem,
   SelectItemIndicator,
   SelectTrigger,
   SelectValue,
-  type ListData,
 } from "@ui-sdk/react/select"
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 
@@ -42,21 +39,7 @@ export function ManualPriceForm({
     saveManualPriceAction,
     {}
   )
-  const groups = [
-    {
-      label: "B등급(손 입력)",
-      options: resources.filter((r) => r.grade === "B").map(option),
-    },
-    {
-      label: "그 밖의 자원",
-      options: resources.filter((r) => r.grade !== "B").map(option),
-    },
-  ]
-  const items: ListData = groups.map((g) => ({
-    type: "group",
-    label: g.label,
-    items: g.options,
-  }))
+  const options = resources.map(option)
   const fields = "fields" in state ? state.fields : undefined
   const confirming = state.status === "confirm_overwrite"
 
@@ -70,7 +53,7 @@ export function ManualPriceForm({
       <Field name="resourceId" className={fieldClass}>
         <FieldLabel className="font-medium">자원</FieldLabel>
         <Select
-          items={items}
+          items={options}
           required
           placeholder="자원 선택"
           defaultValue={fields?.resourceId || null}
@@ -82,24 +65,17 @@ export function ManualPriceForm({
             <ChevronDownIcon aria-hidden="true" className="size-4 opacity-60" />
           </SelectTrigger>
           <SelectContent className="max-h-80 overflow-y-auto rounded-xl border bg-popover p-1 text-sm text-popover-foreground shadow-md">
-            {groups.map((group) => (
-              <SelectGroup key={group.label}>
-                <SelectGroupLabel className="px-2 py-1 text-xs text-muted-foreground">
-                  {group.label}
-                </SelectGroupLabel>
-                {group.options.map((o) => (
-                  <SelectItem
-                    key={o.value}
-                    value={o.value}
-                    className="flex cursor-default items-center justify-between gap-2 rounded-lg px-2 py-1.5 outline-none data-highlighted:bg-muted"
-                  >
-                    {o.label}
-                    <SelectItemIndicator>
-                      <CheckIcon aria-hidden="true" className="size-4" />
-                    </SelectItemIndicator>
-                  </SelectItem>
-                ))}
-              </SelectGroup>
+            {options.map((o) => (
+              <SelectItem
+                key={o.value}
+                value={o.value}
+                className="flex cursor-default items-center justify-between gap-2 rounded-lg px-2 py-1.5 outline-none data-highlighted:bg-muted"
+              >
+                {o.label}
+                <SelectItemIndicator>
+                  <CheckIcon aria-hidden="true" className="size-4" />
+                </SelectItemIndicator>
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>

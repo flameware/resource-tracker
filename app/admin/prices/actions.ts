@@ -45,6 +45,12 @@ export async function saveManualPriceAction(
   switch (result.status) {
     case "not_found":
       return { status: "error", message: "없는 자원입니다.", fields }
+    case "not_grade_b":
+      return {
+        status: "error",
+        message: "수동 입력은 B등급 자원만 받습니다.",
+        fields,
+      }
     case "exists":
       return {
         status: "confirm_overwrite",
