@@ -25,8 +25,8 @@ export const corn: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // 세계 국내 소비 1,252,559천 t 중 사료 786,238, 식용·종자·산업용(FSI) 466,321.
+    year: 2024,
     shares: { feed: 62.8, "food-industrial": 37.2 },
   },
   exposures: [

@@ -24,8 +24,8 @@ export const coffee: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // USDA는 소비를 볶은 커피·인스턴트로만 나눈다. 둘 다 음료다.
+    year: 2024,
     shares: { food: 100 },
   },
   exposures: [

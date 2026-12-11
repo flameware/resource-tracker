@@ -24,8 +24,8 @@ export const rubber: ContentSeed = {
     ],
   },
   usage: {
-    year: 2018,
     // 공공 기관 통계를 찾지 못해 타이어 업계 단체(WBCSD 타이어 산업 프로젝트)의 근삿값을 쓴다.
+    year: 2018,
     shares: { tires: 70 },
   },
   exposures: [

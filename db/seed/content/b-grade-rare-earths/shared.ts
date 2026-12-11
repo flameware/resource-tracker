@@ -2,7 +2,7 @@ import type { ExposureSeed, ProductionSeed, UsageSeed } from "../types"
 import { RARE_EARTH_STOCKS as S } from "./stocks"
 
 // USGS는 희토류 광산 생산을 원소별로 나누지 않고 희토류 산화물(REO) 합계로만 낸다.
-// 그래서 네 원소가 같은 표를 쓴다. 2025년 중국 비중은 69%(270,000/390,000)다.
+// 그래서 네 원소가 같은 표를 쓴다. IEA GCMO 2025도 중희토류(Dy·Tb)는 미얀마 비중(약 45%)만 낸다.
 export const RARE_EARTH_MINE_PRODUCTION: ProductionSeed = {
   year: 2025,
   basis: "희토류 전체 광산 생산(REO 환산, 원소별 통계 없음)",
@@ -123,7 +123,7 @@ export const HEAVY_EXPOSURES: readonly ExposureSeed[] = [
 
 export const RARE_EARTH_SOURCES = [
   "생산국 비중·가격·수출 통제: USGS, Mineral Commodity Summaries 2026: Rare Earths — https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-rare-earths.pdf",
-  "정제 집중·용도 비중: IEA, Global Critical Minerals Outlook 2025(2025-05), Outlook for rare earth elements — 2024년 자석용 희토류 수요의 60%가 영구자석, 자석용 희토류 정제 상위 3개국 97%, 세계 희토류 정제 생산 중 Lynas(말레이시아) 4%·미국 1% — https://www.iea.org/reports/global-critical-minerals-outlook-2025",
+  "정제 집중·용도 비중: IEA, Global Critical Minerals Outlook 2025(2025-05), Outlook for rare earth elements — 2024년 자석용 희토류 수요의 60%가 영구자석, 자석용 희토류 정제 상위 3개국 97%·중국 91%, 세계 희토류 정제 생산 중 Lynas(말레이시아) 4%·미국 1% — https://www.iea.org/reports/global-critical-minerals-outlook-2025",
   "MP Materials 8-K Ex.99.1(2025-07-10): 국방부 NdPr 최저가격 kg당 110달러(10년), 중희토류 분리 설비 1억 5천만 달러 대출 — https://www.sec.gov/Archives/edgar/data/1801368/000119312525157310/d43796dex991.htm",
   "Energy Fuels 보도자료(2025-07-17): White Mesa 공장 Dy·Tb 시범 생산, 이르면 2026년 4분기 상업 생산 — https://www.newswire.ca/news-releases/energy-fuels-now-producing-heavy-rare-earth-element-oxides-805510806.html",
   "포스코그룹 뉴스룸(2026-05-22): 포스코인터내셔널·ReElement 미국 희토류 분리정제 합작(Nd·Pr·Dy·Tb 산화물, 2028년 양산 목표) — https://newsroom.posco.com/kr/?p=130257",

@@ -1,6 +1,6 @@
 import { STOCKS } from "../stocks"
 import type { ContentSeed } from "../types"
-import { BATTERY_STOCKS as B } from "./stocks"
+import { BATTERY_STOCKS as S } from "./stocks"
 
 export const lithium: ContentSeed = {
   symbol: "Li",
@@ -26,8 +26,8 @@ export const lithium: ContentSeed = {
     ],
   },
   usage: {
-    year: 2025,
     // 연속주조 몰드 플럭스(1%)는 제강 공정에 쓰여 철강으로 둔다. 공기 처리·의약(각 1%)과 기타(3%)는 뺀다.
+    year: 2025,
     shares: {
       batteries: 88,
       "ceramics-glass": 4,
@@ -37,21 +37,21 @@ export const lithium: ContentSeed = {
   },
   exposures: [
     {
-      stock: B.albemarle,
+      stock: S.albemarle,
       relation: "producer",
       intensity: "high",
       rationale:
         "세계 최대급 리튬 생산 기업. 호주 광산과 칠레 염호에서 캐고, 매출의 중심이 리튬 화합물이다",
     },
     {
-      stock: B.sqm,
+      stock: S.sqm,
       relation: "producer",
       intensity: "medium",
       rationale:
         "칠레 아타카마 염호에서 탄산리튬을 만든다. 비료·요오드 사업이 섞여 있다",
     },
     {
-      stock: B.lit,
+      stock: S.lit,
       relation: "tracker",
       intensity: "medium",
       rationale:

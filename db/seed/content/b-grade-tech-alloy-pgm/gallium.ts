@@ -25,8 +25,8 @@ export const gallium: ContentSeed = {
     ],
   },
   usage: {
-    year: 2025,
     // USGS는 미국 소비만 나눈다: 집적회로 73%, 광전자 소자(LED·레이저·광검출기·태양전지) 26%.
+    year: 2025,
     shares: { electronics: 73, optoelectronics: 26 },
   },
   exposures: [

@@ -112,7 +112,6 @@ describe("seedBGradePrices", () => {
   it("갈륨·프라세오디뮴은 옛 판에 같은 가격 행이 없어 2021년부터만 있다", async () => {
     await seedBGradePrices(db)
 
-    // MCS 2020–2025: 갈륨은 고순도·저순도 수입 단가로 나뉘고, 희토류 표에 프라세오디뮴 산화물 행이 없다.
     for (const slug of ["gallium", "praseodymium"]) {
       const history = await getPriceHistory(slug, db)
       expect(history?.points[0]?.month).toBe("2021-12-01")

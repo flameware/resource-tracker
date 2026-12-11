@@ -25,8 +25,8 @@ export const wheat: ContentSeed = {
     ],
   },
   usage: {
-    year: 2024,
     // 세계 국내 소비 798,708천 t 중 사료 156,805, 식용·종자·산업용(FSI) 641,903.
+    year: 2024,
     shares: { "food-industrial": 80.4, feed: 19.6 },
   },
   exposures: [
