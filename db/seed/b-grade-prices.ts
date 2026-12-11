@@ -1,5 +1,5 @@
 // USGS MCS 2026 각 장 가격 행의 2021–2025 연평균(2025는 추정치), 2020은 MCS 2025 같은 행.
-// 두 판이 다르면 MCS 2026을 따르고, 규소만 센트/파운드를 달러/파운드로 바꿨다.
+// 두 판이 다르면 MCS 2026을 따른다.
 
 export const USGS_MCS_2026 = {
   name: "USGS Mineral Commodity Summaries 2026",
@@ -39,34 +39,11 @@ export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
     annual: { 2021: 277, 2022: 432, 2023: 365, 2024: 439, 2025: 580 },
   },
   {
-    symbol: "Li",
-    url: chapter("lithium"),
-    usgsRow:
-      "Price, annual average-real, battery-grade lithium carbonate, dollars per metric ton",
-    annual: {
-      2021: 11_700,
-      2022: 63_700,
-      2023: 39_000,
-      2024: 11_800,
-      2025: 9_000,
-    },
-    // 실질가격이라 판마다 기준 연도가 다르다(MCS 2025는 2021–2023년을 14,200, 71,100, 41,300으로 적음).
-    // MCS 2025의 2020년 값(10,100)은 이 값들과 기준이 맞지 않아 넣지 않는다.
-  },
-  {
     symbol: "Mg",
     url: chapter("magnesium-metal"),
     usgsRow: "Price, annual average: U.S. spot Western, dollars per pound",
     annual: { 2021: 3.53, 2022: 7.59, 2023: 4.98, 2024: 3.52, 2025: 3.2 },
     mcs2025: mcs2025("magnesium-metal", 2.48),
-  },
-  {
-    symbol: "Mn",
-    url: chapter("manganese"),
-    usgsRow:
-      "Price, average, manganese content, cost, insurance, and freight, China, dollars per metric ton unit (ore, 44% Mn)",
-    annual: { 2021: 5.27, 2022: 5.97, 2023: 4.8, 2024: 5.53, 2025: 4.5 },
-    mcs2025: mcs2025("manganese", 4.58),
   },
   {
     symbol: "Rh",
@@ -80,20 +57,6 @@ export const B_GRADE_PRICES: readonly AnnualPriceSeed[] = [
       2025: 5_800,
     },
     mcs2025: mcs2025("platinum-group", 11_205.06),
-  },
-  {
-    symbol: "Si",
-    url: chapter("silicon"),
-    // USGS 원값(센트/파운드): 220.31, 361.86, 179.69, 170.34, 130. MCS 2025의 2020년은 96.84.
-    usgsRow: "Price, average, cents per pound of silicon: Silicon metal",
-    annual: {
-      2021: 2.2031,
-      2022: 3.6186,
-      2023: 1.7969,
-      2024: 1.7034,
-      2025: 1.3,
-    },
-    mcs2025: mcs2025("silicon", 0.9684),
   },
   {
     symbol: "W",

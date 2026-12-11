@@ -30,7 +30,7 @@ const { confirmHeldPriceAction, saveManualPriceAction } =
   await import("./actions")
 
 let db: TestDb
-let lithium: number
+let rhodium: number
 let copper: number
 
 async function resourceId(symbol: string): Promise<number> {
@@ -91,7 +91,7 @@ beforeEach(async () => {
   state.auth = createAuth(db)
   state.headers = new Headers()
   state.revalidatePath.mockClear()
-  lithium = await resourceId("Li")
+  rhodium = await resourceId("Rh")
   copper = await resourceId("Cu")
   await applyPrices(
     [
@@ -104,10 +104,10 @@ beforeEach(async () => {
 })
 
 const LITHIUM_NOVEMBER = () => ({
-  resourceId: String(lithium),
+  resourceId: String(rhodium),
   month: "2026-11",
   value: "9800",
-  source: "Benchmark 리튬 보고서",
+  source: "Johnson Matthey 로듐 시세",
 })
 
 describe("로그인하지 않은 쓰기", () => {
@@ -117,7 +117,7 @@ describe("로그인하지 않은 쓰기", () => {
         saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
       )
     ).toBe("/login")
-    expect(await stored(lithium)).toEqual([])
+    expect(await stored(rhodium)).toEqual([])
     expect(state.revalidatePath).not.toHaveBeenCalled()
   })
 
@@ -138,7 +138,7 @@ describe("saveManualPriceAction", () => {
     const result = await saveManualPriceAction(IDLE, form(LITHIUM_NOVEMBER()))
 
     expect(result).toMatchObject({ status: "ok" })
-    expect(await stored(lithium)).toEqual([
+    expect(await stored(rhodium)).toEqual([
       {
         month: "2026-11-01",
         value: 9800,
@@ -148,7 +148,7 @@ describe("saveManualPriceAction", () => {
     ])
     expect(state.revalidatePath.mock.calls).toEqual([
       ["/"],
-      ["/resources/lithium"],
+      ["/resources/rhodium"],
       ["/admin/prices", "layout"],
     ])
   })
@@ -170,7 +170,7 @@ describe("saveManualPriceAction", () => {
       form({ ...again, overwrite: "1" })
     )
     expect(saved).toMatchObject({ status: "ok" })
-    expect((await stored(lithium))[0]).toMatchObject({ value: 10100 })
+    expect((await stored(rhodium))[0]).toMatchObject({ value: 10100 })
   })
 
   it("B등급이 아닌 자원은 저장하지 않는다", async () => {
@@ -191,7 +191,7 @@ describe("saveManualPriceAction", () => {
     )
 
     expect(result).toMatchObject({ status: "error" })
-    expect(await stored(lithium)).toEqual([])
+    expect(await stored(rhodium)).toEqual([])
   })
 
   it.each([
