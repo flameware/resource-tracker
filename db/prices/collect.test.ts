@@ -13,6 +13,7 @@ import {
   pinkSheetWorkbook,
 } from "@/lib/prices/pink-sheet.fixture"
 
+import { saveManualPrice } from "../admin/prices"
 import * as schema from "../schema"
 import { ELEMENT_PRICING } from "../seed/catalog"
 import { seedElements } from "../seed/seed-elements"
@@ -317,5 +318,45 @@ describe("collectPrices", () => {
       },
     ])
     expect(calls.some((url) => url.startsWith(FRED_API))).toBe(false)
+  })
+
+  it("관리자가 수동으로 넣은 달은 다음 수집이 다른 값을 가져와도 그대로 둔다", async () => {
+    await collect({
+      pinkSheet: {
+        file: await sheet("December 02, 2026", DECEMBER.rows),
+        lastModified: DECEMBER.lastModified,
+      },
+    }).run
+    const [copper] = await db
+      .select({ id: schema.resources.id })
+      .from(schema.resources)
+      .where(eq(schema.resources.symbol, "Cu"))
+    await saveManualPrice(
+      {
+        resourceId: copper!.id,
+        month: "2026-11-01",
+        value: 120,
+        source: "LME 월간 보고서",
+        overwrite: true,
+      },
+      db
+    )
+    revalidated = []
+
+    await collect({
+      pinkSheet: {
+        file: await sheet("January 05, 2027", [
+          { month: "2026M10", base: 100 },
+          { month: "2026M11", base: 101, copper: 105 },
+        ]),
+        lastModified: "Tue, 05 Jan 2027 20:00:00 GMT",
+      },
+    }).run
+
+    expect(await pricesOf("Cu")).toEqual([
+      { month: "2026-10-01", value: 100, status: "confirmed" },
+      { month: "2026-11-01", value: 120, status: "confirmed" },
+    ])
+    expect(revalidated.flat()).not.toContain("/resources/copper")
   })
 })
