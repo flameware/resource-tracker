@@ -23,7 +23,7 @@ export class PinkSheetError extends Error {
 export type PinkSheet = {
   /** 시트 A4의 "Updated on <Month> DD, YYYY"를 `YYYY-MM-DD`로. */
   updatedOn: string
-  /** 요청한 열 이름 → 오래된 달부터의 월 가격. 숫자가 아닌 칸은 null. */
+  /** 요청한 열 이름 → 첫 시세가 있는 달부터의 월 가격. 그 뒤 숫자가 아닌 칸은 null. */
   series: Map<string, MonthlyValue[]>
 }
 
@@ -140,10 +140,11 @@ export async function parsePinkSheet(
     }
     for (const { name, index } of columns) {
       const cell = row[index]
-      series.get(name)!.push({
-        month,
-        value: typeof cell === "number" && cell > 0 ? cell : null,
-      })
+      const value = typeof cell === "number" && cell > 0 ? cell : null
+      const points = series.get(name)!
+      // 시세가 시작되기 전의 빈 달은 보류할 값이 아니라 기록이 없는 기간이다.
+      if (value === null && points.length === 0) continue
+      points.push({ month, value })
     }
   }
   return { updatedOn, series }
