@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/segmented-control"
 import type { PricePoint } from "@/lib/prices/change-rate"
 import {
+  basisCaption,
   CHART_RANGES,
   chartRange,
   formatMonth,
@@ -54,7 +55,8 @@ export function PriceChart({
     <figure className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <figcaption className="text-sm text-muted-foreground">
-          {basis} 가격{unit && ` ($/${unit})`}
+          {basisCaption(basis)}
+          {unit && ` ($/${unit})`}
         </figcaption>
         <SegmentedControl
           aria-label="차트 기간"

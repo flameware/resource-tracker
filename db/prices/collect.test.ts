@@ -116,8 +116,14 @@ function fakeSources(source: Source) {
       const query = new URL(url).searchParams
       query.delete("serviceKey")
       customsQueries.push(query)
+      const yymm = (year: string) => year.replace(".", "")
+      const served = customsKr.filter(
+        ([year]) =>
+          yymm(year) >= query.get("strtYymm")! &&
+          yymm(year) <= query.get("endYymm")!
+      )
       return new Response(
-        nitemtradeXml(query.get("hsSgn") === "8112923000" ? customsKr : [])
+        nitemtradeXml(query.get("hsSgn") === "8112923000" ? served : [])
       )
     }
     if (url.startsWith(FRED_API) && fred) {
@@ -176,6 +182,14 @@ async function logs() {
     })
     .from(schema.fetchLogs)
     .orderBy(asc(schema.fetchLogs.id))
+}
+
+async function resourceIdOf(symbol: string) {
+  const [row] = await db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(eq(schema.resources.symbol, symbol))
+  return row!.id
 }
 
 async function pricesOf(symbol: string) {
@@ -508,13 +522,17 @@ describe("collectPrices", () => {
     expect(revalidated).toEqual([])
   })
 
-  it("관세청 갈륨 수입 단가는 전월까지 최근 12개월을 매번 다시 받아 넣고 갈륨 상세를 다시 생성한다", async () => {
+  it("관세청 갈륨은 공개된 마지막 달까지 최근 12개월을 앞선 2개월과 함께 다시 받아 3개월 수입 단가로 넣고 갈륨 상세를 다시 생성한다", async () => {
+    // 2026-12-11에는 11월이 아직 공개 전이라 10월까지다.
     const { run, customsQueries } = collect({
       customsKr: [
+        // 2025-11 값에 드는 앞선 달
+        ["2025.09", "CN", 60_000, 60],
         ["2026.01", "CN", 90_079, 71],
         ["2026.03", "CN", 17_550, 40],
         ["2026.03", "JP", 30_450, 30],
         ["2026.10", "CN", 18_000, 5],
+        ["2026.11", "CN", 100_000, 100],
       ],
     })
     const report = await run
@@ -522,41 +540,97 @@ describe("collectPrices", () => {
     expect(report.sources.at(-1)).toMatchObject({
       source: "customs_kr",
       outcome: "updated",
-      inserted: 2,
+      inserted: 6,
     })
+    const january = { value: expect.closeTo(1_268.718, 3), status: "confirmed" }
+    const march = { value: expect.closeTo(685.714, 3), status: "confirmed" }
     expect(await pricesOf("Ga")).toEqual([
+      { month: "2025-11-01", value: 1000, status: "confirmed" },
       // 90,079 ÷ 71
-      {
-        month: "2026-01-01",
-        value: expect.closeTo(1_268.718, 3),
-        status: "confirmed",
-      },
-      // (17,550 + 30,450) ÷ 70 = 685.71: 1월(1,268.72) 대비 46% 하락이라 보류하지 않는다.
+      { month: "2026-01-01", ...january },
+      { month: "2026-02-01", ...january },
+      // (90,079 + 17,550 + 30,450) ÷ 141
       {
         month: "2026-03-01",
-        value: expect.closeTo(685.714, 3),
+        value: expect.closeTo(979.284, 3),
         status: "confirmed",
       },
+      // (17,550 + 30,450) ÷ 70
+      { month: "2026-04-01", ...march },
+      { month: "2026-05-01", ...march },
+      // 8~10월은 5kg뿐이라 기준선 미만이다.
     ])
     const windows = customsQueries.map(
       (q) => `${q.get("strtYymm")}-${q.get("endYymm")}`
     )
-    expect(new Set(windows)).toEqual(new Set(["202512-202611"]))
+    expect(new Set(windows)).toEqual(
+      new Set(["202509-202608", "202609-202610"])
+    )
+    expect(revalidated.flat()).toContain("/resources/gallium")
+  })
+
+  it.each([
+    // 2026-12-15 23:59:59 KST
+    ["2026-12-15T14:59:59Z", "2026-10-01"],
+    // 2026-12-16 00:00 KST
+    ["2026-12-15T15:00:00Z", "2026-11-01"],
+  ])(
+    "관세청 M월 값은 M+1월 16일(KST)부터 넣는다: %s에는 %s까지",
+    async (now, last) => {
+      const { run } = collect(
+        {
+          customsKr: [
+            ["2026.09", "CN", 100_000, 100],
+            ["2026.11", "CN", 100_000, 100],
+          ],
+        },
+        { now: new Date(now) }
+      )
+      await run
+
+      expect((await pricesOf("Ga")).at(-1)?.month).toBe(last)
+    }
+  )
+
+  it("아직 공개일이 오지 않은 달의 관세청 자동 값은 지우고 상세를 다시 생성한다", async () => {
+    const gallium = await resourceIdOf("Ga")
+    await db.insert(schema.prices).values({
+      resourceId: gallium,
+      month: "2026-11-01",
+      value: 815,
+      source: "customs_kr",
+      inputMethod: "auto",
+      status: "confirmed",
+    })
+
+    const { run } = collect({ customsKr: [["2026.11", "CN", 100_000, 100]] })
+    const report = await run
+
+    expect(report.sources.at(-1)).toMatchObject({
+      source: "customs_kr",
+      revised: 1,
+    })
+    expect(await pricesOf("Ga")).toEqual([])
     expect(revalidated.flat()).toContain("/resources/gallium")
   })
 
   it("관세청 수입 단가는 전월 대비 50% 넘게 움직여도 보류하지 않는다", async () => {
-    const { run } = collect({
-      customsKr: [
-        ["2026.06", "TW", 270_000, 100],
-        ["2026.11", "JP", 82_000, 100],
-      ],
-    })
+    const { run } = collect(
+      {
+        customsKr: [
+          ["2026.06", "TW", 270_000, 100],
+          ["2026.11", "JP", 82_000, 100],
+        ],
+      },
+      { now: new Date("2026-12-16T00:00:00Z") }
+    )
     await run
 
     // 2,700 → 820: 70% 하락. 소량 샘플은 수입량 기준선이 거른다.
     expect(await pricesOf("Ga")).toEqual([
       { month: "2026-06-01", value: 2700, status: "confirmed" },
+      { month: "2026-07-01", value: 2700, status: "confirmed" },
+      { month: "2026-08-01", value: 2700, status: "confirmed" },
       { month: "2026-11-01", value: 820, status: "confirmed" },
     ])
   })

@@ -35,6 +35,14 @@ function fakeApi(
   return { fetch: fetch as typeof globalThis.fetch, requests }
 }
 
+async function resourceId(symbol: string) {
+  const [row] = await db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(eq(schema.resources.symbol, symbol))
+  return row!.id
+}
+
 async function galliumPrices() {
   return pricesOf("Ga")
 }
@@ -60,7 +68,7 @@ async function pricesOf(symbol: string) {
 const auto = { source: "customs_kr", inputMethod: "auto", status: "confirmed" }
 
 describe("importCustomsKr", () => {
-  it("갈륨의 월 수입 단가를 출처 customs_kr의 자동 확정 값으로 넣는다", async () => {
+  it("갈륨의 3개월 수입 단가를 출처 customs_kr의 자동 확정 값으로 넣는다", async () => {
     const api = fakeApi([
       ["2024.09", "CN", 380_140, 1000],
       ["2024.10", "CN", 785_380, 2000],
@@ -71,7 +79,7 @@ describe("importCustomsKr", () => {
     const run = await importCustomsKr(
       {
         apiKey: "key",
-        months: { from: "2024-01", to: "2024-12" },
+        months: { from: "2024-10", to: "2024-12" },
         fetch: api.fetch,
       },
       db
@@ -79,10 +87,12 @@ describe("importCustomsKr", () => {
 
     expect(run.result).toMatchObject({ inserted: 3, revised: 0, held: 0 })
     expect(await galliumPrices()).toEqual([
-      { month: "2024-09-01", value: 380.14, ...auto },
-      { month: "2024-10-01", value: 392.69, ...auto },
-      // (129,070 + 661) ÷ 301
-      { month: "2024-11-01", value: 431, ...auto },
+      // (380,140 + 785,380) ÷ 3,000
+      { month: "2024-10-01", value: expect.closeTo(388.507, 3), ...auto },
+      // (380,140 + 785,380 + 129,070 + 661) ÷ 3,301
+      { month: "2024-11-01", value: expect.closeTo(392.381, 3), ...auto },
+      // (785,380 + 129,070 + 661) ÷ 2,301
+      { month: "2024-12-01", value: expect.closeTo(397.701, 3), ...auto },
     ])
     expect(api.requests.some((url) => url.includes("hsSgn=8112923000"))).toBe(
       true
@@ -101,7 +111,7 @@ describe("importCustomsKr", () => {
     await importCustomsKr(
       {
         apiKey: "key",
-        months: { from: "2026-01", to: "2026-11" },
+        months: { from: "2026-11", to: "2026-11" },
         fetch: api.fetch,
       },
       db
@@ -122,7 +132,7 @@ describe("importCustomsKr", () => {
   })
 
   it("다시 받은 최근 달 값이 정정됐으면 자동 값을 덮어쓴다", async () => {
-    const months = { from: "2024-01", to: "2024-12" }
+    const months = { from: "2024-10", to: "2024-10" }
     await importCustomsKr(
       {
         apiKey: "key",
@@ -145,25 +155,23 @@ describe("importCustomsKr", () => {
     expect((await galliumPrices()).map((p) => p.value)).toEqual([400])
   })
 
-  it("다시 받은 달의 수입량이 정정돼 기준선 미만이 되면 그 달의 자동 값을 지우고 수동 값은 둔다", async () => {
-    const months = { from: "2024-01", to: "2024-12" }
+  it("새 계산에서 빠진 달(기준선 미만·수입 없음)과 아직 공개되지 않은 달의 자동 값을 지우고 수동 값은 둔다", async () => {
     await importCustomsKr(
       {
         apiKey: "key",
-        months,
+        months: { from: "2024-09", to: "2024-12" },
         fetch: fakeApi([
-          ["2024.09", "CN", 380_140, 1000],
-          ["2024.10", "CN", 785_380, 2000],
+          ["2024.09", "CN", 380_000, 1000],
+          ["2024.12", "CN", 400_000, 1000],
         ]).fetch,
       },
       db
     )
-    const [gallium] = await db
-      .select({ id: schema.resources.id })
-      .from(schema.resources)
-      .where(eq(schema.resources.symbol, "Ga"))
+    const gallium = await resourceId("Ga")
+    // 11월은 관리자가 고친 값이다.
+    await db.delete(schema.prices).where(eq(schema.prices.month, "2024-11-01"))
     await db.insert(schema.prices).values({
-      resourceId: gallium!.id,
+      resourceId: gallium,
       month: "2024-11-01",
       value: 500,
       source: "관리자 입력",
@@ -174,21 +182,20 @@ describe("importCustomsKr", () => {
     const run = await importCustomsKr(
       {
         apiKey: "key",
-        months,
+        // 12월은 아직 공개 전이다.
+        months: { from: "2024-09", to: "2024-11" },
         fetch: fakeApi([
-          ["2024.09", "CN", 380_140, 1000],
-          // 10월은 2t이 아니라 20kg이었다. 11월도 기준선 미만이지만 수동 값이다.
-          ["2024.10", "CN", 7_800, 20],
-          ["2024.11", "CN", 4_000, 10],
+          // 9월은 1t이 아니라 20kg이었다.
+          ["2024.09", "CN", 7_600, 20],
+          ["2024.12", "CN", 400_000, 1000],
         ]).fetch,
       },
       db
     )
 
-    expect(run.result).toMatchObject({ inserted: 0, revised: 1 })
-    expect(run.result.changedResourceIds).toEqual([gallium!.id])
+    expect(run.result.revised).toBe(3)
+    expect(run.result.changedResourceIds).toEqual([gallium])
     expect(await galliumPrices()).toEqual([
-      { month: "2024-09-01", value: 380.14, ...auto },
       {
         month: "2024-11-01",
         value: 500,
@@ -196,6 +203,32 @@ describe("importCustomsKr", () => {
         inputMethod: "manual",
         status: "confirmed",
       },
+    ])
+  })
+
+  it("조회 기간보다 앞선 달의 자동 값은 건드리지 않는다", async () => {
+    await importCustomsKr(
+      {
+        apiKey: "key",
+        months: { from: "2024-01", to: "2024-01" },
+        fetch: fakeApi([["2024.01", "CN", 380_000, 1000]]).fetch,
+      },
+      db
+    )
+
+    await importCustomsKr(
+      {
+        apiKey: "key",
+        months: { from: "2024-05", to: "2024-06" },
+        fetch: fakeApi([["2024.05", "CN", 400_000, 1000]]).fetch,
+      },
+      db
+    )
+
+    expect((await galliumPrices()).map((p) => p.month)).toEqual([
+      "2024-01-01",
+      "2024-05-01",
+      "2024-06-01",
     ])
   })
 

@@ -1,6 +1,6 @@
 /**
  * Pink Sheet 월별 과거 데이터 전체(1960년~), FRED 시리즈 전체(우라늄 1992년~), IMF 국제 원자재 가격
- * 전체(코발트 1981년~), 관세청 수입 단가(갈륨 등 2017년~전월)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
+ * 전체(코발트 1981년~), 관세청 3개월 수입 단가(갈륨 등 2017년~공개된 마지막 달)를 `DATABASE_URL`에 적재한다. 여러 번 돌려도 결과가 같다.
  * `FRED_API_KEY`나 `DATA_GO_KR_SERVICE_KEY`가 없으면 그 출처만 건너뛰고 로그에 이유를 남긴다.
  *
  *   npm run prices:backfill
@@ -30,11 +30,11 @@ import { importImf } from "../db/prices/imf"
 import { importPinkSheet } from "../db/prices/pink-sheet"
 import * as schema from "../db/schema"
 import { leftoverAnnualPriceResources } from "../db/seed/seed-b-grade-prices"
+import { lastPublishedMonth } from "../lib/prices/customs-kr"
 import { downloadImf, IMF_FILE_URL } from "../lib/prices/imf"
-import { previousMonthKst } from "../lib/prices/months"
 import { downloadPinkSheet } from "../lib/prices/pink-sheet"
 
-// 2017년부터 시리즈마다 기준선을 넘는 달이 꾸준히 있다.
+// 2017년부터 시리즈마다 기준선을 넘는 달이 꾸준히 있다. 첫 달의 3개월 합계를 위해 2016-11부터 받는다.
 const CUSTOMS_KR_FROM = "2017-01"
 
 async function main() {
@@ -89,7 +89,7 @@ async function main() {
       await backfill("관세청", "customs_kr", db, async () => {
         const months = {
           from: CUSTOMS_KR_FROM,
-          to: previousMonthKst(new Date()),
+          to: lastPublishedMonth(new Date()),
         }
         const run = await importCustomsKr(
           {

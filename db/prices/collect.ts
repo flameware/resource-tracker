@@ -7,7 +7,8 @@
  *     갱신일이 같으면 적용하지 않는다.
  *   - FRED: 시리즈 `last_updated`가 같으면 관측값을 받지 않는다.
  *   - IMF: 파일 안에 갱신일이 없어 Last-Modified 날짜를 갱신일로 쓴다. 조건부 GET이 304면 내려받지 않는다.
- *   - 관세청: 갱신일이 없고 최근 달이 정정되므로 매번 전월까지 최근 12개월을 다시 받는다. 키가 없으면 건너뛴다.
+ *   - 관세청: 갱신일이 없고 최근 달이 정정되므로 매번 공개된 마지막 달(M+1월 16일 KST부터 M월)까지 최근
+ *     12개월을 3개월 합계로 다시 계산한다. 아직 공개되지 않은 달의 자동 값은 지운다. 키가 없으면 건너뛴다.
  * - 새 달에는 50% 급변 보류 규칙을 켠다(과거 적재는 끈다, #15). 관세청 수입 단가는 늘 끈다.
  * - 한 출처의 실패는 `failed`로 남기고 다음 출처로 넘어간다.
  * - 값이 바뀌면 홈과 그 자원의 상세 페이지(비원소면 비원소 탭도)만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
@@ -17,7 +18,8 @@
  */
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
-import { addMonths, previousMonthKst } from "@/lib/prices/months"
+import { lastPublishedMonth } from "@/lib/prices/customs-kr"
+import { addMonths } from "@/lib/prices/months"
 import { downloadImf, IMF_FILE_URL } from "@/lib/prices/imf"
 import { downloadPinkSheet } from "@/lib/prices/pink-sheet"
 
@@ -47,7 +49,7 @@ const DEFAULT_TIMEOUTS: CollectTimeouts = {
     customs_kr: 20_000,
   },
 }
-// 관세청은 매번 전월까지 이만큼을 다시 받는다(한 요청의 최대 기간).
+// 관세청은 매번 공개된 마지막 달까지 이만큼을 다시 계산한다. 3개월 합계라 앞선 2개월도 받는다.
 const CUSTOMS_KR_RECENT_MONTHS = 12
 
 export type CollectOptions = {
@@ -203,7 +205,7 @@ async function collectImf(fetchImpl: typeof fetch, db: Db): Promise<SourceRun> {
 }
 
 function recentMonths(now: Date) {
-  const to = previousMonthKst(now)
+  const to = lastPublishedMonth(now)
   return { from: addMonths(to, 1 - CUSTOMS_KR_RECENT_MONTHS), to }
 }
 

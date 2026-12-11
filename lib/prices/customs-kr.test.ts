@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { CustomsKrError, fetchImportUnitValues } from "./customs-kr"
+import {
+  CustomsKrError,
+  fetchImportUnitValues,
+  lastPublishedMonth,
+} from "./customs-kr"
 import {
   nitemtradeErrorXml,
   nitemtradeXml,
@@ -29,9 +33,26 @@ function fakeApi(rows: readonly ImportRow[]) {
   return { fetch: fetch as typeof globalThis.fetch, requests }
 }
 
+describe("lastPublishedMonth", () => {
+  it.each([
+    // 2026-12-15 23:59 KST: 11월은 아직 정정 전이라 10월까지다.
+    ["2026-12-15T14:59:59Z", "2026-10"],
+    // 2026-12-16 00:00 KST부터 11월을 낸다.
+    ["2026-12-15T15:00:00Z", "2026-11"],
+    // 2027-01-01 08:00 KST
+    ["2026-12-31T23:00:00Z", "2026-11"],
+    ["2027-01-15T12:00:00Z", "2026-11"],
+    ["2027-01-16T00:00:00Z", "2026-12"],
+  ])("%s 기준으로 공개된 마지막 달은 %s다", (now, month) => {
+    expect(lastPublishedMonth(new Date(now))).toBe(month)
+  })
+})
+
 describe("fetchImportUnitValues", () => {
-  it("나라별 수입을 달마다 합쳐 수입금액 합 ÷ 수입량 합(USD/kg)을 낸다", async () => {
+  it("M월 값은 M-2~M월 수입금액 합 ÷ 수입량 합(USD/kg)이고, 계산에 필요한 앞선 2개월도 받는다", async () => {
     const api = fakeApi([
+      ["2024.07", "CN", 100_000, 1000],
+      ["2024.08", "CN", 300_000, 1000],
       ["2024.09", "CN", 380_140, 1000],
       ["2024.10", "CN", 785_380, 2000],
       ["2024.10", "JP", 1_686_274, 3000],
@@ -46,49 +67,52 @@ describe("fetchImportUnitValues", () => {
     )
 
     expect(values).toEqual([
-      { month: "2024-09-01", value: 380.14 },
-      // (785,380 + 1,686,274 + 121) ÷ (2,000 + 3,000 + 1)
-      { month: "2024-10-01", value: expect.closeTo(494.256, 3) },
+      // (100,000 + 300,000 + 380,140) ÷ 3,000
+      { month: "2024-09-01", value: 260.046_666_666_666_7 },
+      // (300,000 + 380,140 + 785,380 + 1,686,274 + 121) ÷ (1,000 + 1,000 + 5,001)
+      { month: "2024-10-01", value: expect.closeTo(450.21, 2) },
+    ])
+    const [first] = api.requests.map((url) => new URL(url).searchParams)
+    expect(first!.get("strtYymm")).toBe("202407")
+  })
+  it("그 달 수입이 없어도 앞선 두 달 수입이 있으면 값을 낸다", async () => {
+    const api = fakeApi([["2026.01", "CN", 65_000, 50]])
+
+    const { values } = await fetchImportUnitValues(
+      "8112923000",
+      { from: "2026-01", to: "2026-04" },
+      KEY,
+      api.fetch
+    )
+
+    expect(values).toEqual([
+      { month: "2026-01-01", value: 1300 },
+      { month: "2026-02-01", value: 1300 },
+      { month: "2026-03-01", value: 1300 },
     ])
   })
-  it("갈륨은 월 수입량 합이 50kg 미만인 달은 소량 샘플 단가라 값을 내지 않는다", async () => {
+  it("수입량 기준선은 3개월 합계 수입량에 적용한다", async () => {
     const api = fakeApi([
-      // 2026년 1월: 두 나라 합이 50kg이라 남는다.
+      // 3개월 합이 50kg이면 남는다.
       ["2026.01", "CN", 45_000, 30],
-      ["2026.01", "JP", 20_000, 20],
-      // 2026년 10월: 49kg, kg당 3,600달러짜리 샘플
+      ["2026.03", "JP", 20_000, 20],
+      // 9~11월 합이 49kg
       ["2026.10", "CN", 18_000, 5],
-      ["2026.10", "DE", 158_400, 44],
+      ["2026.11", "DE", 158_400, 44],
       // 수입량이 0kg으로 반올림된 소액 건
-      ["2026.11", "US", 258, 0],
+      ["2026.12", "US", 258, 0],
     ])
 
     const { values } = await fetchImportUnitValues(
       "8112923000",
-      { from: "2026-01", to: "2026-11" },
+      { from: "2026-03", to: "2026-12" },
       KEY,
       api.fetch
     )
 
-    expect(values).toEqual([{ month: "2026-01-01", value: 1300 }])
+    expect(values).toEqual([{ month: "2026-03-01", value: 1300 }])
   })
-  it("수입은 있었지만 기준선 미만이라 값을 내지 않은 달을 따로 알려 준다", async () => {
-    const api = fakeApi([
-      ["2026.01", "CN", 65_000, 50],
-      ["2026.10", "DE", 158_400, 44],
-      ["2026.11", "US", 258, 0],
-    ])
-
-    const { belowBaseline } = await fetchImportUnitValues(
-      "8112923000",
-      { from: "2026-01", to: "2026-11" },
-      KEY,
-      api.fetch
-    )
-
-    expect(belowBaseline).toEqual(["2026-10-01", "2026-11-01"])
-  })
-  it("수입량 기준선은 시리즈마다 다르다: 로듐은 월 40kg도 값을 낸다", async () => {
+  it("수입량 기준선은 시리즈마다 다르다: 로듐은 3개월 40kg도 값을 낸다", async () => {
     const api = fakeApi([["2026.11", "ZA", 11_600_000, 40]])
 
     const { values } = await fetchImportUnitValues(
@@ -113,7 +137,7 @@ describe("fetchImportUnitValues", () => {
     ).rejects.toThrow(/9999999999/)
     expect(api.requests).toEqual([])
   })
-  it("1년이 넘는 기간은 12개월씩 나눠 국가 코드 없이 한 번씩 받고, Encoding 키를 다시 인코딩하지 않는다", async () => {
+  it("앞선 2개월을 더한 기간이 1년을 넘으면 12개월씩 나눠 국가 코드 없이 한 번씩 받고, Encoding 키를 다시 인코딩하지 않는다", async () => {
     const api = fakeApi([
       ["2024.03", "CN", 22_000, 100],
       ["2025.02", "CN", 23_000, 100],
@@ -128,13 +152,23 @@ describe("fetchImportUnitValues", () => {
       api.fetch
     )
 
-    expect(values.map((v) => v.value)).toEqual([220, 230, 240, 250])
+    expect(values.map((v) => [v.month, v.value])).toEqual([
+      ["2024-03-01", 220],
+      ["2024-04-01", 220],
+      ["2024-05-01", 220],
+      ["2025-02-01", 230],
+      ["2025-03-01", 235],
+      ["2025-04-01", 235],
+      ["2025-05-01", 240],
+      ["2026-02-01", 250],
+    ])
     const windows = api.requests
       .map((url) => new URL(url).searchParams)
       .map((q) => [q.get("strtYymm"), q.get("endYymm")])
     expect(windows).toEqual([
-      ["202403", "202502"],
-      ["202503", "202602"],
+      ["202401", "202412"],
+      ["202501", "202512"],
+      ["202601", "202602"],
     ])
     for (const url of api.requests) {
       expect(url).toContain(`serviceKey=${KEY}&`)
@@ -195,6 +229,10 @@ describe("fetchImportUnitValues", () => {
       oneAtATime
     )
 
-    expect(values).toEqual([{ month: "2026-01-01", value: 1300 }])
+    expect(values.map((v) => v.month)).toEqual([
+      "2026-01-01",
+      "2026-02-01",
+      "2026-03-01",
+    ])
   })
 })

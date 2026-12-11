@@ -72,12 +72,12 @@ describe("priceSourceCredit", () => {
     expect(priceBasis("imf")).toBe("월평균")
   })
 
-  it("관세청 갈륨 수입 단가는 관세청 수출입무역통계와 공공데이터포털 자료 링크를 밝히고 월평균이다", () => {
+  it("관세청 갈륨 수입 단가는 관세청 수출입무역통계와 공공데이터포털 자료 링크를 밝히고 3개월 수입 단가다", () => {
     expect(priceSourceCredit("customs_kr")).toEqual({
       name: "관세청 수출입무역통계(공공데이터포털)",
       url: "https://www.data.go.kr/data/15100475/openapi.do",
     })
-    expect(priceBasis("customs_kr")).toBe("월평균")
+    expect(priceBasis("customs_kr")).toBe("3개월 수입 단가")
   })
 
   it("FRED와 모르는 출처도 이름을 낸다", () => {

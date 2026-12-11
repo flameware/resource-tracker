@@ -9,11 +9,6 @@ export function addMonths(yearMonth: string, months: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
 }
 
-export function previousMonthKst(now: Date): string {
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
-  return addMonths(kst.toISOString().slice(0, 7), -1)
-}
-
 /** 기간을 앞에서부터 최대 `months`개월씩 자른다. */
 export function splitRange(range: MonthRange, months: number): MonthRange[] {
   const result: MonthRange[] = []
