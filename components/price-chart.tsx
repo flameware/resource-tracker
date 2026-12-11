@@ -22,6 +22,7 @@ import {
   formatMonth,
   formatUsd,
   type ChartRange,
+  type PriceBasis,
 } from "@/lib/prices/format"
 
 const compactUsd = new Intl.NumberFormat("en-US", {
@@ -32,9 +33,11 @@ const compactUsd = new Intl.NumberFormat("en-US", {
 export function PriceChart({
   points,
   unit,
+  basis,
 }: {
   points: PricePoint[]
   unit: string | null
+  basis: PriceBasis
 }) {
   const [range, setRange] = useState<ChartRange>("5y")
   const data = chartRange(points, range)
@@ -51,7 +54,7 @@ export function PriceChart({
     <figure className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <figcaption className="text-sm text-muted-foreground">
-          월평균 가격{unit && ` ($/${unit})`}
+          {basis} 가격{unit && ` ($/${unit})`}
         </figcaption>
         <SegmentedControl
           aria-label="차트 기간"

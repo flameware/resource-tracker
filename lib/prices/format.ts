@@ -58,3 +58,11 @@ const CREDITS: Record<string, SourceCredit> = {
 export function priceSourceCredit(source: string): SourceCredit {
   return CREDITS[source] ?? { name: source }
 }
+
+export const ANNUAL_AVERAGE = "연평균"
+
+export type PriceBasis = typeof ANNUAL_AVERAGE | "월평균"
+
+export function priceBasis(source: string): PriceBasis {
+  return source.includes(ANNUAL_AVERAGE) ? ANNUAL_AVERAGE : "월평균"
+}
