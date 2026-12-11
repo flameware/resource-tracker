@@ -140,6 +140,47 @@ describe("seedElements", () => {
     })
   })
 
+  it("B등급 자원은 모두 가격 지표와 거래 단위를 갖고, 화합물·광석 가격은 대리 가격이다", async () => {
+    await seedElements(db)
+    const rows = await db
+      .select({
+        symbol: schema.resources.symbol,
+        benchmarkLabel: schema.resources.benchmarkLabel,
+        proxyLabel: schema.resources.proxyLabel,
+        tradeUnit: schema.resources.tradeUnit,
+        kgPerUnit: schema.resources.kgPerUnit,
+      })
+      .from(schema.resources)
+      .where(eq(schema.resources.grade, "B"))
+    expect(rows).toHaveLength(14)
+    for (const row of rows) {
+      expect(row.benchmarkLabel, row.symbol!).toBeTruthy()
+      expect(row.tradeUnit, row.symbol!).toBeTruthy()
+    }
+
+    const bySymbol = Object.fromEntries(rows.map((r) => [r.symbol, r]))
+    const proxies = rows
+      .filter((r) => r.proxyLabel)
+      .map((r) => r.symbol)
+      .sort()
+    expect(proxies).toEqual(["Dy", "Li", "Mn", "Mo", "Nd", "Pr", "Tb", "W"])
+    expect(bySymbol.Li).toMatchObject({
+      proxyLabel: "탄산리튬(배터리급)",
+      tradeUnit: "mt",
+      kgPerUnit: null,
+    })
+    // 금속 가격은 kg당 가격을 갖는다. 1 lb = 0.45359237 kg
+    expect(bySymbol.Co).toMatchObject({
+      tradeUnit: "lb",
+      kgPerUnit: 0.45359237,
+    })
+    expect(bySymbol.Ga).toMatchObject({ tradeUnit: "kg", kgPerUnit: 1 })
+    expect(bySymbol.Rh).toMatchObject({
+      tradeUnit: "troy oz",
+      kgPerUnit: 0.0311034768,
+    })
+  })
+
   it("다시 돌려도 관리자가 쓴 공부 콘텐츠는 지우지 않는다", async () => {
     await seedElements(db)
     await db
