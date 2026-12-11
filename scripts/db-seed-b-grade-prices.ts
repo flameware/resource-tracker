@@ -8,7 +8,7 @@ async function main() {
   const { seedBGradePrices } = await import("../db/seed/seed-b-grade-prices")
   const result = await seedBGradePrices(getDb())
   process.stdout.write(
-    `B등급 초기 가격 시드: 자원 ${result.resources}개, 월 가격 ${result.prices}개(관리 화면에서 넣은 값은 건드리지 않음)\n`
+    `B등급 초기 가격 시드: 자원 ${result.resources}개, 월 가격 ${result.prices}개, 목록에서 빠진 자원의 시드 행 ${result.removed}개 삭제(관리 화면에서 넣은 값은 건드리지 않음)\n`
   )
 }
 

@@ -52,6 +52,14 @@ type Stored = {
   inputMethod: schema.InputMethod
 }
 
+/** 출처 값을 자원의 price_divisor로 나눠 거래 단위 가격으로 바꾼다. 계수가 없으면 그대로다. */
+export function inTradeUnit(
+  value: number | null,
+  divisor: number | null
+): number | null {
+  return value === null || divisor === null ? value : value / divisor
+}
+
 export function isLargeMove(previous: number, value: number): boolean {
   return Math.abs(value / previous - 1) > LARGE_MOVE
 }

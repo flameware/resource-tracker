@@ -59,6 +59,7 @@ describe("lastSuccessBySource", () => {
     expect(await lastSuccessBySource(db)).toEqual([
       { source: "pink_sheet", ranAt: new Date("2026-12-08T21:00:00Z") },
       { source: "fred", ranAt: new Date("2026-12-08T21:00:05Z") },
+      { source: "imf", ranAt: null },
     ])
   })
 
@@ -67,6 +68,7 @@ describe("lastSuccessBySource", () => {
     expect(await lastSuccessBySource(empty)).toEqual([
       { source: "pink_sheet", ranAt: null },
       { source: "fred", ranAt: null },
+      { source: "imf", ranAt: null },
     ])
   })
 })

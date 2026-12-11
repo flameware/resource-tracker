@@ -53,6 +53,11 @@ const CREDITS: Record<string, SourceCredit> = {
     name: "FRED, Federal Reserve Bank of St. Louis",
     url: "https://fred.stlouisfed.org/",
   },
+  // 비상업적 사용은 "Source: International Monetary Fund, Primary Commodity Prices, <링크>" 표기로 허가된다.
+  imf: {
+    name: "International Monetary Fund, Primary Commodity Prices",
+    url: "https://www.imf.org/en/research/commodity-prices",
+  },
 }
 
 export function priceSourceCredit(source: string): SourceCredit {

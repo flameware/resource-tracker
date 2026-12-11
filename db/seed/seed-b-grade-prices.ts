@@ -1,5 +1,6 @@
-// 연평균은 그해 12월 값으로 넣는다(수동·확정).
-import { and, eq, inArray, sql } from "drizzle-orm"
+// 연평균은 그해 12월 값으로 넣는다(수동·확정). 목록에서 빠진 자원(자동 수집으로 옮긴 자원)에 이 시드가
+// 남긴 행은 지운다 — 수동 값은 자동 수집이 덮어쓰지 않기 때문이다.
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm"
 
 import { ANNUAL_AVERAGE } from "@/lib/prices/format"
 
@@ -22,7 +23,11 @@ export function annualPriceSource(year: number): string {
   return year === ESTIMATED_YEAR ? ESTIMATED_SOURCE : ANNUAL_SOURCE
 }
 
-export type BGradeSeedResult = { resources: number; prices: number }
+export type BGradeSeedResult = {
+  resources: number
+  prices: number
+  removed: number
+}
 
 export async function seedBGradePrices(db: Db): Promise<BGradeSeedResult> {
   const resources = await db
@@ -64,6 +69,28 @@ export async function seedBGradePrices(db: Db): Promise<BGradeSeedResult> {
     ]
   })
 
+  const listed = db
+    .select({ id: schema.resources.id })
+    .from(schema.resources)
+    .where(
+      and(
+        eq(schema.resources.kind, "element"),
+        inArray(
+          schema.resources.symbol,
+          B_GRADE_PRICES.map((p) => p.symbol)
+        )
+      )
+    )
+  const removed = await db
+    .delete(schema.prices)
+    .where(
+      and(
+        inArray(schema.prices.source, SEED_SOURCES),
+        notInArray(schema.prices.resourceId, listed)
+      )
+    )
+    .returning({ resourceId: schema.prices.resourceId })
+
   await db
     .insert(schema.prices)
     .values(rows)
@@ -78,5 +105,9 @@ export async function seedBGradePrices(db: Db): Promise<BGradeSeedResult> {
       setWhere: inArray(schema.prices.source, SEED_SOURCES),
     })
 
-  return { resources: idBySymbol.size, prices: rows.length }
+  return {
+    resources: idBySymbol.size,
+    prices: rows.length,
+    removed: removed.length,
+  }
 }

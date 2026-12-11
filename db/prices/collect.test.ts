@@ -7,6 +7,12 @@ import {
   seriesResponse,
   URANIUM_OBSERVATIONS,
 } from "@/lib/prices/fred.fixture"
+import { IMF_FILE_URL } from "@/lib/prices/imf"
+import {
+  externalSheet,
+  IMF_COLUMNS,
+  imfWorkbook,
+} from "@/lib/prices/imf.fixture"
 import { PINK_SHEET_PAGE_URL } from "@/lib/prices/pink-sheet"
 import {
   monthlyPrices,
@@ -48,18 +54,38 @@ function sheet(
   )
 }
 
+type SourceFile = { file: Buffer; lastModified: string }
+
 type Source = {
-  pinkSheet?: { file: Buffer; lastModified: string } | "down"
+  pinkSheet?: SourceFile | "down"
   fred?: { lastUpdated: string; observations: typeof URANIUM_OBSERVATIONS }
+  imf?: SourceFile
 }
 
-/** Pink Sheet 페이지·파일(조건부 GET 포함)과 FRED API를 흉내 낸다. 부른 주소를 남긴다. */
+// 조건부 GET(If-Modified-Since)을 흉내 낸다.
+function serveFile(source: SourceFile, init?: RequestInit): Response {
+  const since = new Headers(init?.headers).get("if-modified-since")
+  if (since && new Date(since) >= new Date(source.lastModified)) {
+    return new Response(null, { status: 304 })
+  }
+  return new Response(new Uint8Array(source.file), {
+    headers: { "last-modified": source.lastModified },
+  })
+}
+
+/** IMF의 코발트·팔라듐·몰리브덴 열. 몰리브덴은 톤당 값이다. */
+function imfFile(rows: [month: string, co: number, pd: number, mo: number][]) {
+  const { cobalt, palladium, molybdenum } = IMF_COLUMNS
+  return imfWorkbook(externalSheet([cobalt, palladium, molybdenum], rows))
+}
+
+/** Pink Sheet 페이지·파일, FRED API, IMF 파일을 흉내 낸다. 없는 출처는 503이다. 부른 주소를 남긴다. */
 function fakeSources(source: Source) {
   const calls: string[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     calls.push(url.split("?")[0]!)
-    const { pinkSheet, fred } = source
+    const { pinkSheet, fred, imf } = source
     if (url === PINK_SHEET_PAGE_URL) {
       if (pinkSheet === "down" || !pinkSheet) {
         return new Response("unavailable", { status: 503 })
@@ -67,13 +93,12 @@ function fakeSources(source: Source) {
       return new Response(`<a href="${MONTHLY_URL}">Monthly prices</a>`)
     }
     if (url === MONTHLY_URL && pinkSheet && pinkSheet !== "down") {
-      const since = new Headers(init?.headers).get("if-modified-since")
-      if (since && new Date(since) >= new Date(pinkSheet.lastModified)) {
-        return new Response(null, { status: 304 })
-      }
-      return new Response(new Uint8Array(pinkSheet.file), {
-        headers: { "last-modified": pinkSheet.lastModified },
-      })
+      return serveFile(pinkSheet, init)
+    }
+    if (url === IMF_FILE_URL) {
+      return imf
+        ? serveFile(imf, init)
+        : new Response("unavailable", { status: 503 })
     }
     if (url.startsWith(FRED_API) && fred) {
       const path = new URL(url).pathname.replace(/^\/fred\//, "")
@@ -168,6 +193,7 @@ describe("collectPrices", () => {
     expect(report.sources).toMatchObject([
       { source: "pink_sheet", outcome: "updated", inserted: 24 },
       { source: "fred", outcome: "unchanged", sourceUpdatedOn: "2026-12-08" },
+      { source: "imf", outcome: "failed" },
     ])
     expect(revalidated).toHaveLength(1)
     expect(revalidated[0]!.sort()).toEqual(
@@ -215,7 +241,7 @@ describe("collectPrices", () => {
       value: 300,
       status: "held",
     })
-    expect((await logs()).at(-2)).toMatchObject({
+    expect((await logs()).at(-3)).toMatchObject({
       source: "pink_sheet",
       outcome: "updated",
       sourceUpdatedOn: "2027-01-05",
@@ -240,8 +266,9 @@ describe("collectPrices", () => {
     expect(report.sources).toMatchObject([
       { source: "pink_sheet", outcome: "unchanged" },
       { source: "fred", outcome: "unchanged" },
+      { source: "imf", outcome: "failed" },
     ])
-    expect((await logs()).slice(-2)).toMatchObject([
+    expect((await logs()).slice(-3, -1)).toMatchObject([
       {
         source: "pink_sheet",
         outcome: "unchanged",
@@ -285,6 +312,7 @@ describe("collectPrices", () => {
     expect(report.sources).toMatchObject([
       { source: "pink_sheet", outcome: "failed" },
       { source: "fred", outcome: "updated", inserted: 6 },
+      { source: "imf", outcome: "failed" },
     ])
     expect(await logs()).toMatchObject([
       {
@@ -293,6 +321,11 @@ describe("collectPrices", () => {
         message: expect.stringContaining("503"),
       },
       { source: "fred", outcome: "updated" },
+      {
+        source: "imf",
+        outcome: "failed",
+        message: expect.stringContaining("503"),
+      },
     ])
     expect(revalidated).toEqual([["/", "/resources/uranium"]])
     expect(calls.filter((url) => url === `${FRED_API}series`)).toHaveLength(1)
@@ -317,6 +350,7 @@ describe("collectPrices", () => {
         outcome: "failed",
         message: "FRED_API_KEY is not set; FRED skipped",
       },
+      { source: "imf", outcome: "failed" },
     ])
     expect(calls.some((url) => url.startsWith(FRED_API))).toBe(false)
   })
@@ -403,5 +437,36 @@ describe("collectPrices", () => {
         ...NON_ELEMENTS.map((r) => `/resources/${r.slug}`),
       ])
     )
+  })
+  it("IMF 시리즈를 수집하고, 파일이 그대로면 두 번째 수집은 내려받지 않고 결과가 같다", async () => {
+    const imf = {
+      file: await imfFile([
+        ["2026M7", 55_000, 1_300, 70_000],
+        ["2026M8", 55_853.75, 1_348.25, 71_466.5],
+      ]),
+      lastModified: "Fri, 02 Oct 2026 12:36:47 GMT",
+    }
+
+    const first = await collect({ imf }).run
+    const stored = await Promise.all(["Co", "Pd", "Mo"].map(pricesOf))
+    revalidated = []
+    const second = await collect({ imf }).run
+
+    expect(first.sources.find((s) => s.source === "imf")).toMatchObject({
+      outcome: "updated",
+      sourceUpdatedOn: "2026-10-02",
+      inserted: 6,
+    })
+    expect(stored[2]).toEqual([
+      { month: "2026-07-01", value: 70, status: "confirmed" },
+      { month: "2026-08-01", value: 71.4665, status: "confirmed" },
+    ])
+    expect(second.sources.find((s) => s.source === "imf")).toMatchObject({
+      outcome: "unchanged",
+      sourceUpdatedOn: "2026-10-02",
+      inserted: 0,
+    })
+    expect(await Promise.all(["Co", "Pd", "Mo"].map(pricesOf))).toEqual(stored)
+    expect(revalidated).toEqual([])
   })
 })

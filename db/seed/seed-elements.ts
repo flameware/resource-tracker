@@ -33,6 +33,7 @@ export function buildElementRows(): (typeof schema.resources.$inferInsert)[] {
       grade: pricing.grade,
       priceSource: pricing.priceSource ?? null,
       priceSeries: pricing.priceSeries ?? null,
+      priceDivisor: pricing.priceDivisor ?? null,
       benchmarkLabel: pricing.benchmarkLabel ?? null,
       proxyLabel: pricing.proxyLabel ?? null,
       tradeUnit: pricing.tradeUnit ?? null,

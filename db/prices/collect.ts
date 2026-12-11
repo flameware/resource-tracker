@@ -1,11 +1,12 @@
 /**
  * 일일 가격 수집기. Vercel Cron이 부르는 라우트(`app/api/cron/collect`)의 본체다.
  *
- * - Pink Sheet와 FRED를 차례로 확인한다. 출처 갱신일이 마지막으로 반영한 갱신일과 같으면
+ * - Pink Sheet, FRED, IMF를 차례로 확인한다. 출처 갱신일이 마지막으로 반영한 갱신일과 같으면
  *   내려받거나 적용하지 않고 `unchanged`로 남긴다.
  *   - Pink Sheet: 조건부 GET(If-Modified-Since)이 304면 내려받지 않는다. 받았어도 시트 A4의
  *     갱신일이 같으면 적용하지 않는다.
  *   - FRED: 시리즈 `last_updated`가 같으면 관측값을 받지 않는다.
+ *   - IMF: 파일 안에 갱신일이 없어 Last-Modified 날짜를 갱신일로 쓴다. 조건부 GET이 304면 내려받지 않는다.
  * - 새 달에는 50% 급변 보류 규칙을 켠다(과거 적재는 끈다, #15).
  * - 한 출처의 실패는 `failed`로 남기고 다음 출처로 넘어간다.
  * - 값이 바뀌면 홈과 그 자원의 상세 페이지(비원소면 비원소 탭도)만 다시 생성한다. `revalidatePath`는 Next 요청 밖에서
@@ -14,6 +15,7 @@
  */
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
+import { downloadImf } from "@/lib/prices/imf"
 import { downloadPinkSheet } from "@/lib/prices/pink-sheet"
 
 import { pricePaths } from "../admin/mutation-result"
@@ -27,10 +29,11 @@ import {
 } from "./apply-prices"
 import { messageOf, withFetchLog, type FetchRun } from "./fetch-log"
 import { importFred } from "./fred"
+import { importImf } from "./imf"
 import { importPinkSheet } from "./pink-sheet"
 
-// 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 두 출처 합이 60초 안이다.
-const SOURCE_TIMEOUT_MS = 20_000
+// 출처 하나(페이지·파일 또는 API 호출 전부)에 쓰는 네트워크 시간 상한. 세 출처 합이 60초 안이다.
+const SOURCE_TIMEOUT_MS = 15_000
 
 export type CollectOptions = {
   fredApiKey: string | undefined
@@ -62,6 +65,7 @@ export async function collectPrices(
   ][] = [
     ["pink_sheet", (f) => collectPinkSheet(f, db)],
     ["fred", (f) => collectFred(f, options.fredApiKey, db)],
+    ["imf", (f) => collectImf(f, db)],
   ]
 
   const sources: SourceReport[] = []
@@ -136,6 +140,20 @@ async function collectFred(
   )
 }
 
+async function collectImf(fetchImpl: typeof fetch, db: Db): Promise<SourceRun> {
+  const last = await lastAppliedOn("imf", db)
+  const file = await downloadImf(fetchImpl, last ? endOfDay(last) : null)
+  if (!file) {
+    return unchanged(last, `file not modified since ${last} (304)`)
+  }
+  const run = await importImf(
+    file.data,
+    { updatedOn: file.updatedOn, holdLargeMoves: true, unlessUpdatedOn: last },
+    db
+  )
+  return { ...run, message: run.message ?? file.url }
+}
+
 // 마지막으로 반영(updated)하거나 확인(unchanged)한 출처 갱신일. 실패한 실행은 치지 않는다.
 async function lastAppliedOn(
   source: schema.PriceSource,
@@ -165,7 +183,7 @@ function unchanged(sourceUpdatedOn: string | null, message: string): SourceRun {
 }
 
 /**
- * 시트 갱신일(워싱턴 기준 날짜) 그날 UTC 끝. 같은 날 올린 파일은 304가 되고, 날짜가 바뀌어
+ * 출처 갱신일 그날 UTC 끝. Pink Sheet는 시트 갱신일(워싱턴 기준 날짜)이고 IMF는 Last-Modified의 UTC 날짜다. 같은 날 올린 파일은 304가 되고, 날짜가 바뀌어
  * 늦게 올라온 파일은 받은 뒤 시트 갱신일로 다시 거른다.
  */
 function endOfDay(date: string): Date {

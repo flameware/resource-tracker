@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/guard"
 const SOURCE_LABELS: Record<PriceSource, string> = {
   pink_sheet: "Pink Sheet",
   fred: "FRED",
+  imf: "IMF",
 }
 
 const OUTCOME_LABELS: Record<FetchOutcome, string> = {
