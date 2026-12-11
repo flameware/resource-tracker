@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Command,
@@ -22,26 +22,38 @@ import {
 import { SearchIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
-import {
-  resourceHref,
-  search,
-  stockHref,
-  type SearchCatalog,
-} from "@/lib/search"
+import { resourceHref } from "@/lib/elements"
+import { SEARCH_INDEX_PATH, search, type SearchCatalog } from "@/lib/search"
+import { stockDetailHref } from "@/lib/stocks"
 import { MARKET_LABEL, PRODUCT_TYPE_LABEL } from "@/lib/study"
 
 const LIMIT = 8
+const EMPTY: SearchCatalog = { resources: [], stocks: [] }
+
+async function fetchSearchIndex(): Promise<SearchCatalog> {
+  const response = await fetch(SEARCH_INDEX_PATH)
+  if (!response.ok) throw new Error(`검색 목록 ${response.status}`)
+  return response.json()
+}
 
 const itemClass =
   "flex cursor-pointer items-baseline gap-2 rounded-xl px-3 py-2 text-sm data-highlighted:bg-muted"
 const groupLabelClass =
   "px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
 
-export function SiteSearch({ catalog }: { catalog: SearchCatalog }) {
+// 목록은 모든 공개 화면에 실리지 않도록 처음 열 때 정적 경로에서 받는다.
+export function SiteSearch({
+  loadCatalog = fetchSearchIndex,
+}: {
+  loadCatalog?: () => Promise<SearchCatalog>
+}) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const result = search(catalog, query)
+  const [catalog, setCatalog] = useState<SearchCatalog | null>(null)
+  const [failed, setFailed] = useState(false)
+  const loading = useRef(false)
+  const result = search(catalog ?? EMPTY, query)
   const resources = result.resources.slice(0, LIMIT)
   const stocks = result.stocks.slice(0, LIMIT)
 
@@ -51,6 +63,15 @@ export function SiteSearch({ catalog }: { catalog: SearchCatalog }) {
       onOpenChange={(next) => {
         setOpen(next)
         if (!next) setQuery("")
+        if (next && !catalog && !loading.current) {
+          loading.current = true
+          setFailed(false)
+          loadCatalog()
+            .then(setCatalog, () => setFailed(true))
+            .finally(() => {
+              loading.current = false
+            })
+        }
       }}
     >
       <DialogTrigger
@@ -87,9 +108,13 @@ export function SiteSearch({ catalog }: { catalog: SearchCatalog }) {
             />
           </div>
           <CommandEmpty className="px-3 py-6 text-center text-sm text-muted-foreground">
-            {query.trim() === ""
-              ? "자원 이름, 원소 기호, 티커, 종목 이름으로 찾습니다."
-              : "찾는 자원이나 종목이 없습니다."}
+            {failed
+              ? "검색 목록을 불러오지 못했습니다."
+              : query.trim() === ""
+                ? "자원 이름, 원소 기호, 티커, 종목 이름으로 찾습니다."
+                : catalog
+                  ? "찾는 자원이나 종목이 없습니다."
+                  : "검색 목록을 불러오는 중입니다."}
           </CommandEmpty>
           <CommandList className="max-h-[60vh] overflow-y-auto">
             {resources.length > 0 && (
@@ -100,7 +125,7 @@ export function SiteSearch({ catalog }: { catalog: SearchCatalog }) {
                 {resources.map((r) => (
                   <CommandItem
                     key={r.slug}
-                    value={resourceHref(r)}
+                    value={resourceHref(r.slug)}
                     className={itemClass}
                   >
                     <span className="font-medium">{r.nameKo}</span>
@@ -119,7 +144,7 @@ export function SiteSearch({ catalog }: { catalog: SearchCatalog }) {
                 {stocks.map((s) => (
                   <CommandItem
                     key={`${s.market}:${s.ticker}`}
-                    value={stockHref(s)}
+                    value={stockDetailHref(s.market, s.ticker)}
                     className={itemClass}
                   >
                     <span className="font-medium">{s.name}</span>

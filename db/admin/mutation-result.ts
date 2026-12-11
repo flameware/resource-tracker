@@ -1,4 +1,5 @@
 import { NON_ELEMENTS_PATH } from "@/lib/non-elements"
+import { SEARCH_INDEX_PATH } from "@/lib/search"
 import { stockDetailHref } from "@/lib/stocks"
 
 import type { Market, ResourceKind } from "../schema"
@@ -21,7 +22,7 @@ export function stockPaths(
   list: Iterable<{ market: Market; ticker: string }>
 ): string[] {
   const details = [...list].map((s) => stockDetailHref(s.market, s.ticker))
-  return ["/stocks", ...[...new Set(details)].sort()]
+  return [SEARCH_INDEX_PATH, "/stocks", ...[...new Set(details)].sort()]
 }
 
 // 가격이 바뀌면 그 자원이 비원소일 때 비원소 탭의 색도 바뀐다.

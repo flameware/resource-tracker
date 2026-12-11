@@ -50,7 +50,7 @@ describe("createStock", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/stocks", "/stocks/us/ALB"],
+      revalidate: ["/search-index", "/stocks", "/stocks/us/ALB"],
     })
     expect(await listStocks(db)).toMatchObject([
       { market: "US", ticker: "ALB", name: "Albemarle", exposureCount: 0 },
@@ -115,6 +115,7 @@ describe("updateStock", () => {
       revalidate: [
         "/",
         "/resources/lithium",
+        "/search-index",
         "/stocks",
         "/stocks/us/ALB",
         "/stocks/us/ALB2",
@@ -161,7 +162,7 @@ describe("deleteStock", () => {
     await deleteExposure(key, db)
     expect(await deleteStock(id, db)).toEqual({
       ok: true,
-      revalidate: ["/stocks", "/stocks/us/ALB"],
+      revalidate: ["/search-index", "/stocks", "/stocks/us/ALB"],
     })
     expect(await listStocks(db)).toEqual([])
   })

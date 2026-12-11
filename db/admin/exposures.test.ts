@@ -66,7 +66,13 @@ describe("addExposure", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium", "/stocks", "/stocks/kr/006260"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       {
@@ -117,7 +123,13 @@ describe("updateExposure", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium", "/stocks", "/stocks/kr/006260"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       { intensity: "low", rationale: "비중이 줄었다" },
@@ -154,7 +166,13 @@ describe("setExposureReview", () => {
 
     expect(await setExposureReview(key, "reviewed", db)).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium", "/stocks", "/stocks/kr/006260"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       { reviewStatus: "reviewed" },
@@ -214,7 +232,13 @@ describe("deleteExposure", () => {
 
     expect(result).toEqual({
       ok: true,
-      revalidate: ["/", "/resources/lithium", "/stocks", "/stocks/kr/006260"],
+      revalidate: [
+        "/",
+        "/resources/lithium",
+        "/search-index",
+        "/stocks",
+        "/stocks/kr/006260",
+      ],
     })
     expect(await listExposures(lithium, db)).toMatchObject([
       { relation: "producer" },
